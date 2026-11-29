@@ -7,7 +7,7 @@
         <link rel="prefetch" href="_static/logo-light.svg" as="image">
         <link rel="prefetch" href="_static/logo-dark.svg" as="image">
 
-    <link rel="shortcut icon" href="_static/mark.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 --><title>Index - GoodPush 0.4.1</title>
+    <link rel="shortcut icon" href="_static/mark.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 --><title>Index - GoodPush 0.5.0</title>
 <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -166,7 +166,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">GoodPush 0.4.1</div></a>
+      <a href="index.html"><div class="brand">GoodPush 0.5.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -286,12 +286,14 @@
 </li>
         <li><a href="api.html#goodpush.physio.model.PhysioModel.ahead">ahead() (goodpush.physio.model.PhysioModel method)</a>
 </li>
-        <li><a href="api.html#goodpush.physio.model.ParamSpec.align">align() (goodpush.physio.model.ParamSpec method)</a>
+        <li><a href="api.html#goodpush.physio.model.PhysioModel.ahead_dynamics">ahead_dynamics() (goodpush.physio.model.PhysioModel static method)</a>
 </li>
-        <li><a href="api.html#goodpush.physio.plan.Target.all_out">all_out (goodpush.physio.plan.Target attribute)</a>
+        <li><a href="api.html#goodpush.physio.model.ParamSpec.align">align() (goodpush.physio.model.ParamSpec method)</a>
 </li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api.html#goodpush.physio.plan.Target.all_out">all_out (goodpush.physio.plan.Target attribute)</a>
+</li>
         <li><a href="api.html#goodpush.physio.model.PhysioModel.all_out">all_out() (goodpush.physio.model.PhysioModel method)</a>
 </li>
         <li><a href="api.html#goodpush.models.physio.PhysioRun.ANALYSED">ANALYSED (goodpush.models.physio.PhysioRun attribute)</a>
@@ -325,6 +327,8 @@
         <li><a href="api.html#goodpush.physio.plan.MixPlan.batch_loss">batch_loss() (goodpush.physio.plan.MixPlan static method)</a>
 </li>
         <li><a href="api.html#goodpush.physio.model.PhysioModel.batched">batched() (goodpush.physio.model.PhysioModel class method)</a>
+</li>
+        <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.best">best() (goodpush.models.physio.PhysioDiagnostics method)</a>
 </li>
         <li><a href="api.html#goodpush.physio.model.Source.bias_sd">bias_sd (goodpush.physio.model.Source attribute)</a>
 </li>
@@ -426,10 +430,10 @@
 </li>
         <li><a href="api.html#goodpush.models.physio.TrainingResponse.DOMAINS">DOMAINS (goodpush.models.physio.TrainingResponse attribute)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api.html#goodpush.physio.plan.DosePlan">DosePlan (class in goodpush.physio.plan)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api.html#goodpush.physio.plan.DoseResult">DoseResult (class in goodpush.physio.plan)</a>
 </li>
         <li><a href="api.html#goodpush.models.physio.TrainingResponse.doses">doses() (goodpush.models.physio.TrainingResponse method)</a>
@@ -447,6 +451,8 @@
         <li><a href="api.html#goodpush.models.physio.PhysioRun.DRAWS">DRAWS (goodpush.models.physio.PhysioRun attribute)</a>
 </li>
         <li><a href="api.html#goodpush.physio.fit.PhysioFit.draws_w">draws_w() (goodpush.physio.fit.PhysioFit method)</a>
+</li>
+        <li><a href="api.html#goodpush.physio.model.PhysioModel.drift">drift() (goodpush.physio.model.PhysioModel static method)</a>
 </li>
         <li><a href="api.html#goodpush.physio.plan.Target.durations">durations (goodpush.physio.plan.Target attribute)</a>
 </li>
@@ -503,6 +509,8 @@
         <li><a href="api.html#goodpush.models.physio.TrainingResponse.experience">experience() (goodpush.models.physio.TrainingResponse method)</a>
 </li>
         <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.EXPLAINED">EXPLAINED (goodpush.models.physio.PhysioDiagnostics attribute)</a>
+</li>
+        <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.explained">explained() (goodpush.models.physio.PhysioDiagnostics static method)</a>
 </li>
     </ul></td>
   </tr></table>
@@ -627,6 +635,8 @@
           <li><a href="api.html#module-goodpush.planning.physio_load">module</a>
 </li>
         </ul></li>
+        <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.GROUPS">GROUPS (goodpush.models.physio.PhysioDiagnostics attribute)</a>
+</li>
     </ul></td>
   </tr></table>
 </section>
@@ -693,9 +703,11 @@
 </li>
         <li><a href="api.html#goodpush.planning.intensity.IntensityMap.index">index() (goodpush.planning.intensity.IntensityMap method)</a>
 </li>
-        <li><a href="api.html#goodpush.models.physio.PhysioRun.inputs">inputs() (goodpush.models.physio.PhysioRun method)</a>
+        <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.inputs">inputs() (goodpush.models.physio.PhysioDiagnostics static method)</a>
 
         <ul>
+          <li><a href="api.html#goodpush.models.physio.PhysioRun.inputs">(goodpush.models.physio.PhysioRun method)</a>
+</li>
           <li><a href="api.html#goodpush.physio.plan.DosePlan.inputs">(goodpush.physio.plan.DosePlan static method)</a>
 </li>
         </ul></li>
@@ -747,6 +759,8 @@
 </li>
         <li><a href="api.html#goodpush.models.physio.PhysioInputs.KIND_OF_WORKOUT">KIND_OF_WORKOUT (goodpush.models.physio.PhysioInputs attribute)</a>
 </li>
+        <li><a href="api.html#goodpush.models.physio.PhysioRun.KINDS">KINDS (goodpush.models.physio.PhysioRun attribute)</a>
+</li>
         <li><a href="api.html#goodpush.planning.intensity.IntensityMap.knots_of">knots_of() (goodpush.planning.intensity.IntensityMap static method)</a>
 </li>
     </ul></td>
@@ -758,6 +772,8 @@
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api.html#goodpush.physio.fit.ChainProgress.label">label (goodpush.physio.fit.ChainProgress attribute)</a>
+</li>
+        <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.LEFT_OUT">LEFT_OUT (goodpush.models.physio.PhysioDiagnostics attribute)</a>
 </li>
         <li><a href="api.html#goodpush.physio.fit.GainShares.LEVEL">LEVEL (goodpush.physio.fit.GainShares attribute)</a>
 </li>
@@ -817,6 +833,8 @@
   <h2>M</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api.html#goodpush.models.physio.PhysioRun.made_by">made_by() (goodpush.models.physio.PhysioRun class method)</a>
+</li>
         <li><a href="api.html#goodpush.physio.fit.PhysioFit.map">map() (goodpush.physio.fit.PhysioFit method)</a>
 </li>
         <li><a href="api.html#goodpush.physio.fit.MapResult">MapResult (class in goodpush.physio.fit)</a>
@@ -888,6 +906,8 @@
   <h2>N</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api.html#goodpush.physio.model.PhysioData.n_drifts">n_drifts (goodpush.physio.model.PhysioData property)</a>
+</li>
         <li><a href="api.html#goodpush.physio.model.PhysioData.n_periods">n_periods (goodpush.physio.model.PhysioData property)</a>
 </li>
         <li><a href="api.html#goodpush.physio.model.Block.name">name (goodpush.physio.model.Block attribute)</a>
@@ -917,6 +937,8 @@
         <li><a href="api.html#goodpush.physio.fit.PhysioFit.NONFINITE">NONFINITE (goodpush.physio.fit.PhysioFit attribute)</a>
 </li>
         <li><a href="api.html#goodpush.physio.fit.PhysioFit.nuts">nuts() (goodpush.physio.fit.PhysioFit method)</a>
+</li>
+        <li><a href="api.html#goodpush.models.physio.PhysioRun.nuts_progress">nuts_progress() (goodpush.models.physio.PhysioRun class method)</a>
 </li>
         <li><a href="api.html#goodpush.models.physio.PhysioRun.nuts_running">nuts_running() (goodpush.models.physio.PhysioRun class method)</a>
 </li>
@@ -968,6 +990,8 @@
 </li>
         <li><a href="api.html#goodpush.models.physio.TrainingResponse.parameter_sets">parameter_sets() (goodpush.models.physio.TrainingResponse method)</a>
 </li>
+        <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.parameters">parameters() (goodpush.models.physio.PhysioDiagnostics method)</a>
+</li>
         <li><a href="api.html#goodpush.physio.model.ParamSpec">ParamSpec (class in goodpush.physio.model)</a>
 </li>
         <li><a href="api.html#goodpush.physio.fit.PhysioFit.PER_STATE">PER_STATE (goodpush.physio.fit.PhysioFit attribute)</a>
@@ -988,10 +1012,10 @@
 </li>
         <li><a href="api.html#goodpush.models.physio.PhysioRun.picked">picked() (goodpush.models.physio.PhysioRun method)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.PMAX">PMAX (goodpush.models.physio.PhysioDiagnostics attribute)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api.html#goodpush.physio.fit.PhysioFit.pooled_step">pooled_step() (goodpush.physio.fit.PhysioFit static method)</a>
 </li>
         <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.posterior">posterior() (goodpush.models.physio.PhysioDiagnostics method)</a>
@@ -1012,6 +1036,8 @@
 </li>
         <li><a href="api.html#goodpush.models.physio.PhysioRun.predict">predict() (goodpush.models.physio.PhysioRun static method)</a>
 </li>
+        <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.previous">previous() (goodpush.models.physio.PhysioDiagnostics static method)</a>
+</li>
         <li><a href="api.html#goodpush.physio.model.ParamSpec.prior">prior() (goodpush.physio.model.ParamSpec static method)</a>
 </li>
         <li><a href="api.html#goodpush.models.physio.TrainingResponse.PRIOR_LIKE">PRIOR_LIKE (goodpush.models.physio.TrainingResponse attribute)</a>
@@ -1021,6 +1047,8 @@
         <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.PRIOR_SD_SHARE">PRIOR_SD_SHARE (goodpush.models.physio.PhysioDiagnostics attribute)</a>
 </li>
         <li><a href="api.html#goodpush.models.physio.PhysioRun.priors">priors() (goodpush.models.physio.PhysioRun static method)</a>
+</li>
+        <li><a href="api.html#goodpush.models.physio.PhysioRun.PROGRESS">PROGRESS (goodpush.models.physio.PhysioRun attribute)</a>
 </li>
     </ul></td>
   </tr></table>
@@ -1122,9 +1150,13 @@
   <h2>S</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="api.html#goodpush.models.physio.PhysioRun.said">said() (goodpush.models.physio.PhysioRun method)</a>
+</li>
         <li><a href="api.html#goodpush.models.physio.PhysioRun.same_code">same_code() (goodpush.models.physio.PhysioRun method)</a>
 </li>
         <li><a href="api.html#goodpush.models.physio.PhysioRun.same_model">same_model() (goodpush.models.physio.PhysioRun method)</a>
+</li>
+        <li><a href="api.html#goodpush.models.physio.PhysioRun.same_start">same_start() (goodpush.models.physio.PhysioRun static method)</a>
 </li>
         <li><a href="api.html#goodpush.physio.fit.PhysioFit.SAMPLER">SAMPLER (goodpush.physio.fit.PhysioFit attribute)</a>
 </li>
@@ -1154,8 +1186,12 @@
         </ul></li>
         <li><a href="api.html#goodpush.models.physio.TrainingResponse.SESSION_DAY">SESSION_DAY (goodpush.models.physio.TrainingResponse attribute)</a>
 </li>
-        <li><a href="api.html#goodpush.models.physio.PhysioInputs.set_aside">set_aside() (goodpush.models.physio.PhysioInputs static method)</a>
+        <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.set_aside">set_aside() (goodpush.models.physio.PhysioDiagnostics static method)</a>
+
+        <ul>
+          <li><a href="api.html#goodpush.models.physio.PhysioInputs.set_aside">(goodpush.models.physio.PhysioInputs static method)</a>
 </li>
+        </ul></li>
         <li><a href="api.html#goodpush.models.physio.PhysioRun.SEVERE">SEVERE (goodpush.models.physio.PhysioRun attribute)</a>
 </li>
         <li><a href="api.html#goodpush.physio.model.PhysioModel.simulate">simulate() (goodpush.physio.model.PhysioModel method)</a>
@@ -1166,14 +1202,14 @@
 </li>
         <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.SLOWEST">SLOWEST (goodpush.models.physio.PhysioDiagnostics attribute)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api.html#goodpush.physio.plan.DosePlan.solve">solve() (goodpush.physio.plan.DosePlan method)</a>
 
         <ul>
           <li><a href="api.html#goodpush.physio.plan.MixPlan.solve">(goodpush.physio.plan.MixPlan method)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="api.html#goodpush.physio.model.Source">Source (class in goodpush.physio.model)</a>
 </li>
         <li><a href="api.html#goodpush.physio.model.PhysioData.sources">sources (goodpush.physio.model.PhysioData attribute)</a>
@@ -1183,6 +1219,8 @@
         <li><a href="api.html#goodpush.models.physio.PhysioRun.spaced">spaced() (goodpush.models.physio.PhysioRun static method)</a>
 </li>
         <li><a href="api.html#goodpush.physio.model.ParamSpec.split">split() (goodpush.physio.model.ParamSpec static method)</a>
+</li>
+        <li><a href="api.html#goodpush.models.physio.PhysioRun.split_made">split_made() (goodpush.models.physio.PhysioRun method)</a>
 </li>
         <li><a href="api.html#goodpush.physio.model.PhysioModel.standard_log">standard_log() (goodpush.physio.model.PhysioModel static method)</a>
 </li>
@@ -1268,6 +1306,8 @@
 </li>
         <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.TRACE_POINTS">TRACE_POINTS (goodpush.models.physio.PhysioDiagnostics attribute)</a>
 </li>
+        <li><a href="api.html#goodpush.models.physio.PhysioRun.tracked">tracked() (goodpush.models.physio.PhysioRun method)</a>
+</li>
         <li><a href="api.html#goodpush.models.physio.PhysioDiagnostics.training">training() (goodpush.models.physio.PhysioDiagnostics method)</a>
 </li>
         <li><a href="api.html#goodpush.models.physio.TrainingResponse">TrainingResponse (class in goodpush.models.physio)</a>
@@ -1292,9 +1332,11 @@
 </li>
         <li><a href="api.html#goodpush.physio.model.ParamSpec.unpack">unpack() (goodpush.physio.model.ParamSpec method)</a>
 </li>
+        <li><a href="api.html#goodpush.physio.model.PhysioData.until">until() (goodpush.physio.model.PhysioData method)</a>
+</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="api.html#goodpush.physio.model.PhysioData.until">until() (goodpush.physio.model.PhysioData method)</a>
+        <li><a href="api.html#goodpush.models.physio.PhysioRun.untrack">untrack() (goodpush.models.physio.PhysioRun method)</a>
 </li>
         <li><a href="api.html#goodpush.models.physio.PhysioRun.update">update() (goodpush.models.physio.PhysioRun method)</a>
 </li>
@@ -1424,7 +1466,7 @@
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=11bb8181"></script>
+</div><script src="_static/documentation_options.js?v=67b26ddf"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

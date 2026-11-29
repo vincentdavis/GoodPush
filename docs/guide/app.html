@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>The app, page by page - GoodPush 0.4.1</title>
+        <title>The app, page by page - GoodPush 0.5.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -168,7 +168,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">GoodPush 0.4.1</div></a>
+      <a href="../index.html"><div class="brand">GoodPush 0.5.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -324,7 +324,7 @@ papers and books each method comes from.</p>
 <p>Power, heart rate, elevation, cadence and (when the ride has it) alpha1 on one time axis, and the route on a map.
 Drag across a chart to select a stretch: average and normalized power, IF, TSS, heart-rate drift, cadence, climbing
 and alpha1 for just that stretch. Click an effort in the table to select it. Stamina lines show how much of your
-W’ you had left through the ride <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id35" title="Alan Chorley and others. Bi-exponential modelling of W′ reconstitution kinetics in trained cyclists. European Journal of Applied Physiology, 2021. doi:10.1007/s00421-021-04874-3.">Chorley and others, 2021</a>, <a class="reference internal" href="../references.html#id36" title="Ida E. Clark, Anni Vanhatalo, Christopher Thompson, and others. Dynamics of the power-duration relationship during prolonged endurance exercise and influence of carbohydrate ingestion. Journal of Applied Physiology, 127(3):726–736, 2019. doi:10.1152/japplphysiol.00207.2019.">Clark <em>et al.</em>, 2019</a>, <a class="reference internal" href="../references.html#id33" title="Philip F. Skiba, Weerapong Chidnok, Anni Vanhatalo, and Andrew M. Jones. Modeling the expenditure and reconstitution of work capacity above critical power. Medicine and Science in Sports and Exercise, 44(8):1526–1532, 2012. doi:10.1249/MSS.0b013e3182517a80.">Skiba <em>et al.</em>, 2012</a>]</span>.</p>
+W’ you had left through the ride <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id36" title="Alan Chorley and others. Bi-exponential modelling of W′ reconstitution kinetics in trained cyclists. European Journal of Applied Physiology, 2021. doi:10.1007/s00421-021-04874-3.">Chorley and others, 2021</a>, <a class="reference internal" href="../references.html#id37" title="Ida E. Clark, Anni Vanhatalo, Christopher Thompson, and others. Dynamics of the power-duration relationship during prolonged endurance exercise and influence of carbohydrate ingestion. Journal of Applied Physiology, 127(3):726–736, 2019. doi:10.1152/japplphysiol.00207.2019.">Clark <em>et al.</em>, 2019</a>, <a class="reference internal" href="../references.html#id34" title="Philip F. Skiba, Weerapong Chidnok, Anni Vanhatalo, and Andrew M. Jones. Modeling the expenditure and reconstitution of work capacity above critical power. Medicine and Science in Sports and Exercise, 44(8):1526–1532, 2012. doi:10.1249/MSS.0b013e3182517a80.">Skiba <em>et al.</em>, 2012</a>]</span>.</p>
 </section>
 <section id="rider">
 <h2>Rider<a class="headerlink" href="#rider" title="Link to this heading">¶</a></h2>
@@ -334,9 +334,14 @@ and <strong>what training does for you</strong>: how each kind of riding has mov
 </section>
 <section id="model">
 <h2>Model<a class="headerlink" href="#model" title="Link to this heading">¶</a></h2>
-<p>Can you trust the model behind the Rider page and the plan? Its status (version, what it’s fitted to, when its
-ranges were made), today’s numbers with their uncertainty, how far off its forecasts have been, its predictions
-next to what you rode and measured, and your fatigue. This is the page to look at when you
+<p>Can you trust the model behind the Rider page and the plan? It opens with <strong>One model, two fits</strong>: the same model
+fitted two ways. The <strong>best fit</strong> is its single most likely set of numbers, re-made after every sync in about a second:
+today’s numbers and what training did for you; the card says when it was made, on which data, and what it used. The
+<strong>ranges</strong> come from sampling the same model (<strong>Rebuild ranges</strong> on the page, about an hour, or the weekly refresh
+in a few minutes): how sure it is of each number; the card says which run made them, on what data, whether it passed
+its checks and when the next refresh is due. <strong>Details</strong> open the facts behind each, and the last backtest (how far off its 6-week forecasts were).
+Then today’s numbers with their uncertainty, its predictions next to what you rode and measured, your fatigue, and,
+folded, the sampler’s details and the fit’s parameters. This is the page to look at when you
 <a class="reference internal" href="../community/feedback.html#do-the-numbers-make-sense"><span class="std std-ref">compare GoodPush with what you know</span></a>.</p>
 </section>
 <section id="plan">
@@ -362,9 +367,10 @@ often they cried wolf. The chosen ones are checked every morning (Clear / Watch 
 <h2>Settings<a class="headerlink" href="#settings" title="Link to this heading">¶</a></h2>
 <p>Your connections (Garmin, Fitbit, Incyclist, your other computers), the plan’s settings, your athlete details,
 FTP, the model and the trainer, in sections you open and close (each shows its status while closed; <strong>Expand all</strong>
-opens them all). Under <strong>Data and model</strong>: <strong>Rebuild everything</strong> (after importing an export) and <strong>Fit the model
-from scratch</strong> (<code class="docutils literal notranslate"><span class="pre">goodpush</span> <span class="pre">physio</span> <span class="pre">--fresh</span></code>: from the model’s priors instead of the last fit, after a model update or
-when its numbers look implausible; its 5-95 % ranges come back with the next full run on the Model page). Everything
+opens them all). Under <strong>Data and model</strong>: <strong>Rebuild everything</strong> (after importing an export: it re-reads the rides
+and updates the model’s best fit, without resetting it) and <strong>Reset the model</strong> (<code class="docutils literal notranslate"><span class="pre">goodpush</span> <span class="pre">physio</span> <span class="pre">--fresh</span></code>: from the
+model’s priors instead of the last fit, after a model update or when its numbers look implausible; it also clears the
+5-95 % ranges until a sampling run on the Model page). Everything
 is saved in <code class="docutils literal notranslate"><span class="pre">goodpush.toml</span></code> in your GoodPush folder.</p>
 </section>
 <section id="help-feedback">
@@ -470,7 +476,7 @@ Python may use the network: allow it on private networks only. The key lives in 
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=11bb8181"></script>
+</div><script src="../_static/documentation_options.js?v=67b26ddf"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

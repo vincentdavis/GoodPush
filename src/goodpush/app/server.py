@@ -337,6 +337,20 @@ class DailyRanges:
             return None
         return day
 
+    def schedule(self, proj) -> dict:
+        """for the Model page: every_days ([physio] ranges_every_days, 0 = never), due_on (the data day the next
+        refresh is due by: the draws' day + every_days; None without draws or when off; sooner when a best-fit number
+        leaves its range, `is_due`) and last_tried (the data day the last refresh was started for, "" none)."""
+        every = self.every_days(proj.cfg)
+        try:
+            from ..models.physio import PhysioRun
+            with np.load(proj.processed / PhysioRun.FIT, allow_pickle=False) as f:
+                drawn = str(f["draws_day"])
+        except (ImportError, OSError, KeyError, ValueError):
+            drawn = ""
+        due = str((pd.Timestamp(drawn) + pd.Timedelta(days=every)).date()) if drawn and every > 0 else None
+        return {"every_days": every, "due_on": due, "last_tried": self.tried(proj)}
+
     def tried(self, proj) -> str:
         """the data day the last refresh was started for ("" none)."""
         try:
@@ -442,12 +456,12 @@ class FullModelRun:
         return ""
 
     def start_fresh(self, proj):
-        """Settings → Data → Fit the model from scratch (`fresh_fit`) as a job; raises ValueError (busy's reason)
+        """Settings → Data → Reset the model (`fresh_fit`) as a job; raises ValueError (busy's reason)
         when it can't start now - never while a NUTS run (its checkpoint) or another job goes on."""
         why = self.busy(proj)
         if why:
             raise ValueError(why)
-        return self.jobs.start("Fitting the model from scratch", lambda log: self.fresh_fit(proj, log))
+        return self.jobs.start("Resetting the model (a fit from scratch)", lambda log: self.fresh_fit(proj, log))
 
     @staticmethod
     def fresh_fit(proj, log) -> None:
@@ -1222,13 +1236,15 @@ class Jobs:
         log = Progress(add, step)                # callable like print, plus the progress bar
 
         def run():
-            ok = True
+            ok, name, t0 = True, self.cur["name"], time.time()
+            print(f"job started: {name}")          # the app log's record of what ran (AppLog)
             try:
                 fn(log)
             except BaseException as e:  # noqa: BLE001 - report every failure in the UI
                 ok = False
                 log(f"failed: {e}")
                 traceback.print_exc()
+            print(f"job {'finished' if ok else 'failed'}: {name} ({time.time() - t0:.0f} s)")
             with self.lock:                       # the waiting job takes over without an idle moment
                 self.cur.update(running=False, ok=ok)
                 nxt, self.next = self.next, None
@@ -1384,7 +1400,9 @@ class PeerHub:
     """Settings > Other computers: pair with another computer's app and keep the athlete folder in step with it.
     The one that shows the code serves the folder (PeerServer) only while a code is shown, or while computers are
     paired with it and [sync] serve is on (per computer); one that joined syncs with it when you press Sync, after
-    a ride, and every [sync] every_hours while both apps run (per computer; 0 = not by itself)."""
+    a ride, and every [sync] every_hours while both apps run (per computer; 0 = not by itself). Each sync also hands
+    over the Garmin / intervals.icu keys where a computer shares them ([sync] share_sign_ins, per computer;
+    sync.peer.SignIns), so another one can use them itself while home is away."""
 
     def __init__(self, data: Data, jobs: Jobs, port: int, folder: Path | None = None):
         from ..sync.peer import PeerServer
@@ -1401,7 +1419,7 @@ class PeerHub:
         from ..planning import PlanState
         from ..sync.peer import PeerServer
         return PeerServer(self.data.proj.root, self.port, self.folder, on_done=self.taken_in, busy=self.busy,
-                          lock=PlanState.LOCK, on_garmin=self.garmin_asked)
+                          lock=PlanState.LOCK, on_garmin=self.garmin_asked, shares=self.shares)
 
     def moved(self) -> None:
         """the app now serves another athlete (AthleteSwitch): their folder, their paired computers"""
@@ -1434,6 +1452,34 @@ class PeerHub:
         tomledit.set_values(self.data.proj.root / CONFIG_NAME, "sync", {"serve": bool(on)})
         self.reload()
         self.listen_if_needed()
+
+    def shares(self) -> bool:
+        """this computer gives the paired ones its Garmin / intervals.icu keys"""
+        return bool((self.data.proj.cfg.get("sync") or {}).get("share_sign_ins", False))
+
+    def set_share(self, on: bool) -> None:
+        from ..config import CONFIG_NAME
+        from . import tomledit
+        tomledit.set_values(self.data.proj.root / CONFIG_NAME, "sync", {"share_sign_ins": bool(on)})
+        self.reload()
+
+    def sign_ins(self, name: str, there, log) -> None:
+        """hand over the Garmin / intervals.icu keys with a paired app: this one's if it shares them, theirs if they
+        share theirs (the one saved later wins); quietly past a computer on goodpush from before"""
+        from ..sync.peer import HttpSide, SignIns
+        if not isinstance(there, HttpSide):
+            return
+        try:
+            r = there.swap_sign_ins(SignIns(self.folder), self.shares())
+        except FileNotFoundError:
+            return log(f"{self.label(name)} runs an older goodpush: no sign-ins handed over.")
+        except ValueError as e:
+            return log(f"Sign-ins from {self.label(name)} not taken ({e}).")
+        if r["got"]:
+            log(f"Got the {SignIns.named(r['got'])} key{'s' * (len(r['got']) > 1)} from {self.label(name)}: this "
+                "computer can use it itself now.")
+        if r["gave"]:
+            log(f"Gave {self.label(name)} the {SignIns.named(r['gave'])} key{'s' * (len(r['gave']) > 1)}.")
 
     def busy(self) -> bool:
         s = self.jobs.status()
@@ -1562,6 +1608,7 @@ class PeerHub:
                 "devices": [{"name": k, "label": v.get("label") or k, "paired": v.get("paired")}
                             for k, v in sorted(devices.items())],
                 "serve": bool((self.data.proj.cfg.get("sync") or {}).get("serve", True)),
+                "share_sign_ins": self.shares(),
                 "every_hours": self.every_hours(),
                 "listening": bool(self.server.httpd), "waiting": self.server.pairing.waiting(),
                 "code": code, "addresses": self.server.addresses() if self.server.httpd else [],
@@ -1623,6 +1670,7 @@ class PeerHub:
             if again:
                 got |= s.changed["here"]
                 out["clashes"] += again["clashes"]
+            self.sign_ins(name, there, log)
         finally:
             there.close()
         for c in out["clashes"]:
@@ -2150,10 +2198,13 @@ def make_handler(proj, key: str | None, lan: bool, warm: bool = True, port: int 
         if a == "settings":                   # any section of SETTINGS (config.py); the Plan page sends plan
             section = body.get("section") or "plan"
             vals = clean_settings(section, body.get("values") or {})
+            was = proj.cfg.get(section) or {}
+            then = next((f["then"] for f in SETTINGS[section]["fields"]   # a changed field's own (e.g. [physio]
+                         if "then" in f and f["key"] in vals and vals[f["key"]] != was.get(f["key"])),   # start)
+                        SETTINGS[section]["then"])                         # ... else its section's
             _save_settings(proj, section, vals)
             proj = load_project(proj.root)
             data.proj = proj
-            then = SETTINGS[section]["then"]
             if then == "reanalyse":
                 return jobs.start("Re-analysing with your new settings", lambda log: _reanalyse(proj, log))
             if then == "replan":
@@ -2306,7 +2357,18 @@ def make_handler(proj, key: str | None, lan: bool, warm: bool = True, port: int 
                         out["inputs"]["set_aside"] = PhysioDiagnostics.set_aside(data._tables()[1],
                                                                                  out["inputs"]["first_day"])
                     out["run"] = full_run.status()
+                    out["ranges_refresh"] = ranges.schedule(proj)     # when the weekly refresh is next due
                     return self._json(out)
+                if u.path in ("/api/diagnostics", "/api/log"):     # Settings > Diagnostics (app/diagnostics.py)
+                    from .diagnostics import Diagnostics
+                    diag = Diagnostics.of_app(proj, jobs, hub, self.server.server_address[1], lan)
+                    if u.path == "/api/diagnostics":
+                        return self._json({**diag.report(), "shareable_text": diag.shareable_text()})
+                    try:
+                        return self._json(diag.tail((q.get("where") or [""])[0], (q.get("name") or [""])[0],
+                                                    int((q.get("lines") or [diag.LOG_LINES])[0])))
+                    except KeyError as e:
+                        return self._json({"error": str(e)}, 404)
                 if u.path == "/api/model_run":          # the Model page's full run, while it goes (FullModelRun)
                     return self._json(full_run.status())
                 if u.path == "/api/alive":
@@ -2416,6 +2478,20 @@ def make_handler(proj, key: str | None, lan: bool, warm: bool = True, port: int 
                     self._json({"ok": True})
                     threading.Thread(target=self.server.shutdown, name="goodpush quit", daemon=True).start()
                     return None
+                if body.get("action") == "reveal":       # Diagnostics: a folder or log in Finder / Explorer
+                    if self.client_address[0] not in ("127.0.0.1", "::1"):
+                        return self._json({"error": "Open folders on the computer running goodpush."}, 400)
+                    from ..io.strava import StravaUpload
+                    from .diagnostics import Diagnostics
+                    diag = Diagnostics.of_app(proj, jobs, hub, self.server.server_address[1], lan)
+                    if body.get("name"):
+                        target = diag.log_path(str(body.get("where") or ""), str(body["name"]))
+                    else:
+                        target = diag.folders()[str(body.get("folder") or "")]
+                    if not body.get("name"):
+                        target.mkdir(parents=True, exist_ok=True)
+                    StravaUpload.reveal(target)
+                    return self._json({"ok": True})
                 if body.get("action") == "incyclist_settings" and self.client_address[0] not in ("127.0.0.1", "::1"):
                     return self._json({"error": "Change the Incyclist settings on the PC running goodpush."}, 400)
                 if body.get("action") in ("icu_key", "icu_forget"):     # the key only travels from this PC's browser
@@ -2480,6 +2556,9 @@ def make_handler(proj, key: str | None, lan: bool, warm: bool = True, port: int 
                         return self._json({"name": hub.server.pairing.answer(bool(body.get("allow")))})
                     if a == "peer_serve":
                         hub.set_serve(bool(body.get("on")))
+                        return self._json({"ok": True})
+                    if a == "peer_share":
+                        hub.set_share(bool(body.get("on")))
                         return self._json({"ok": True})
                 if body.get("action") in ("athlete_switch", "athlete_add", "athlete_remove", "athlete_move"):
                     if self.client_address[0] not in ("127.0.0.1", "::1"):     # the app name's menu

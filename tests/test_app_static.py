@@ -388,3 +388,41 @@ def test_today_shows_your_numbers_with_their_changes():
     assert "${this.strip(d)}\n      ${this.numbers(d)}" in today and "T.index(d) < 0" in today
     css = (STATIC / "app.css").read_text(encoding="utf-8")
     assert ".strip.nums" in css and ".strip .chg" in css
+
+
+def test_the_model_page_shows_one_model_and_its_two_fits():
+    """GoodPush issue 11: one card near the top, the best fit (when and how it was made, what it used, a link to reset
+    it in Settings - no reset button on the Model page) beside the ranges (the verdict, which run on what data, its
+    checks, the next refresh, the Run button), the backtest under both; Fitted to and Backtest leave the Status tiles;
+    the fit's parameters folded below the sampler's details. Settings says Rebuild everything doesn't reset the model
+    and calls the fresh fit Reset the model."""
+    model = (JS / "pages" / "model.js").read_text(encoding="utf-8")
+    page = model.split("\n  html() {", 1)[1]
+    assert page.index("${this.fitsCard()}") < page.index('<p class="mdgroup">What the model says about you</p>')
+    assert page.index("${this.samplerSection()}") < page.index("${this.parametersSection()}")
+    card = model.split("  fitsCard() {", 1)[1].split("\n  }\n", 1)[0]
+    assert "One model, two fits" in card and '<div class="grid g2">${best}${ranges}</div>' in card
+    best, ranges = card.split("const best", 1)[1].split("const ranges", 1)   # simple first: one line each (Vincent,
+    ranges, more = ranges.split("const bestMore", 1)                          # 2026-11-29), the rest under Details
+    assert "${this.inputsCard()}" not in best and "${this.runCard.inner(D, V.state)}" in ranges and "V.short" in ranges
+    assert "${this.inputsCard()}" in more and "${this.nextRefresh()}" in more and "${V.say}" in more
+    assert '<details class="mdmore" id="mdFitsMore"${this.fitsMore.value ? " open" : ""}><summary>Details</summary>' in card
+    assert '<div class="grid g2">${bestMore}${rangesMore}</div>' in card and 'new Pref("md_fits_more", false)' in model
+    assert '$("#mdFitsMore")?.addEventListener("toggle", (e) => this.fitsMore.set(e.target.open));' in model
+    assert all("short:" in model.split(f'state: "{s}"', 1)[1][:30] or "short:" in model.split(f'state: "{s}"', 1)[1][:120]
+               for s in ("none", "kept", "ok", "rough"))
+    assert 'href="#settings/data">Reset the model</a>' in card and "physio_fresh" not in model
+    assert "F.made" in card and "F.kind" in card and "G?.kind" in card and "G?.inputs" in card and "behind the best fit" in card
+    assert all(f"{k}:" in model.split("const FIT_KIND", 1)[1].split("};", 1)[0] for k in ("update", "full", "fresh", "refresh"))
+    status = model.split("  statusHtml(D", 1)[1].split("\n  }\n", 1)[0]
+    assert 'tile("Fitted to"' not in status and 'tile("Backtest"' not in status and 'tile("Version"' in status
+    assert "R.due_on" in model and "R.last_tried" in model and "R.every_days" in model
+    assert '<button class="btn sm${primary ? " primary" : ""}" id="mdRunGo"' in model and ">Rebuild ranges</button>" in model
+    assert "Run sampling + backtest" not in model                # (Vincent, 2026-11-29: a small button, named for what it does)
+    params = model.split("  parametersSection() {", 1)[1].split("\n  }\n", 1)[0]
+    assert '<details class="fold" id="mdParams">' in params and "p.prior_sd" in params and "p.group" in params
+    settings = (JS / "pages" / "settings.js").read_text(encoding="utf-8")
+    assert ">Reset the model</button>" in settings and "Fit the model from scratch" not in settings
+    assert "model isn't reset" in settings and 'a sampling run on the\n        <a href="#model">Model</a> page' in settings
+    css = (Path(__file__).parents[1] / "styles" / "app.css").read_text(encoding="utf-8")
+    assert ".mdfit + .mdfit" in css and ".mdbt" in css

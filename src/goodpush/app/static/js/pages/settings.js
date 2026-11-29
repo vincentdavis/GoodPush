@@ -1,4 +1,4 @@
-// Settings: Garmin / Google Health, other computers, Incyclist, the goodpush.toml sections (SettingsPage).
+// Settings: Garmin / Google Health, other computers, Incyclist, the goodpush.toml sections, Diagnostics (SettingsPage).
 import {Page} from "./page.js";
 import {api, jobs, S, toast} from "../api.js";
 import {$, esc, fmt, LOCAL} from "../util.js";
@@ -8,6 +8,7 @@ import {DAYS, SAVE_LABEL, WIDE_KINDS} from "./plan.js";
 import {markers} from "../markers.js";
 import {el} from "../charts.js";
 import {ask, Pref} from "../controls.js";
+import {diagnostics} from "../diagnostics.js";
 
 // what each goodpush.toml section holds, shown beside its title while it is closed
 const SECTION_NOTE = {
@@ -26,7 +27,7 @@ const SECTION_NOTE = {
 const PEERS_TIP = "Pair your computers once; goodpush keeps rides, health data, plan and settings the same.\n" +
   "• Changes on both survive; the same thing changed on both: home wins\n" +
   "• Your own network only, encrypted, paired with a code\n" +
-  "• Your Garmin key and other sign-ins never travel";
+  "• Sign-ins stay on each computer, unless you share the Garmin / intervals.icu keys (encrypted)";
 
 class SettingsPage extends Page {
   html() {
@@ -80,16 +81,18 @@ class SettingsPage extends Page {
   ${this.section("data", "Data", lastRun ? `last analysis ${esc(lastRun)}` : "Not analysed yet", `<div class="card">
     <div class="maint">
       <div><button class="btn" data-act="rebuild">Rebuild everything</button></div>
-      <p class="small muted">Re-read every ride file and re-analyse. Use it after importing a Strava or Garmin export.</p>
-      <div><button class="btn" id="physiofresh">Fit the model from scratch</button></div>
+      <p class="small muted">Re-read every ride file and re-analyse, then update the model's best fit as after any sync (the
+        model isn't reset). Use it after importing a Strava or Garmin export.</p>
+      <div><button class="btn" id="physiofresh">Reset the model</button></div>
       <p class="small muted">Fit the physiological model again from its starting assumptions instead of the last fit, then
         update the analysis and plan (the same as <code>goodpush physio --fresh</code>). Use it after a model update or when
-        its numbers look implausible. Takes a few minutes, and the 5–95 % ranges are cleared until the next full run on the
+        its numbers look implausible. Takes a few minutes. It also clears the 5–95 % ranges until a sampling run on the
         <a href="#model">Model</a> page.</p>
     </div>
     <p class="small muted" style="margin:12px 0 0">Last analysis: ${lastRun ? esc(lastRun) : "never"}</p>
     ${(S.notes || []).length ? `<h3 style="margin:14px 0 4px">Data notes</h3><ul class="small muted" style="margin:0">${S.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
   </div>`)}
+  ${this.section("diagnostics", "Diagnostics", `GoodPush ${esc(S.about?.version || "")} · versions, folders and logs`, diagnostics.card())}
   <p class="small muted" style="margin-top:16px">GoodPush ${esc(S.about?.version || "")} (beta) · <a href="#help">Help &amp; feedback</a> · where the methods come from: <a href="#sources">Sources</a>.</p>`;
   }
 
@@ -155,6 +158,10 @@ class SettingsPage extends Page {
       Let the computers paired with this one sync with it</label>
       <p class="small muted" style="margin:4px 0 0">${P.listening ? `Listening on ${esc((P.addresses || [])[0] || "")} – your home network and Tailscale only, never the open internet.`
           : "Not listening: the paired computers can't reach this one."}</p>` : ""}
+    ${rows && LOCAL ? `<label class="small" style="display:block;margin-top:10px"><input type="checkbox" id="peershare" ${P.share_sign_ins ? "checked" : ""}>
+      Give the paired computers this computer's Garmin and intervals.icu keys</label>
+      <p class="small muted" style="margin:4px 0 0">Then they can download from Garmin and send the plan to intervals.icu themselves while the home computer is off.
+        Handed over encrypted at each sync, kept with their other sign-ins, never in your synced folder. This computer only.</p>` : ""}
     ${LOCAL ? `<div class="grid g2" style="margin-top:14px">
       <div><h3>Pair a computer with this one</h3>
         <p class="small muted" style="margin:0 0 8px">Best on the computer that's on most: the others sync with it.</p>
@@ -349,7 +356,7 @@ class SettingsPage extends Page {
     });
     label();
     // an edit not saved yet shows on the section's title, so closing it doesn't hide it
-    secs.forEach((d) => {
+    secs.filter((d) => d.dataset.secId !== "diagnostics").forEach((d) => {     // Diagnostics saves nothing
       const mark = () => { d.querySelector(".setdirty").hidden = false; };
       d.querySelector(".setbody").addEventListener("input", mark);
       d.querySelectorAll(".days button").forEach((b) => b.addEventListener("click", mark));
@@ -363,12 +370,13 @@ class SettingsPage extends Page {
       requestAnimationFrame(() => target.scrollIntoView({block: "start"}));
     }
     if (!want) this.jumped = "";
+    diagnostics.wire($("#set-diagnostics"));
     $("#physiofresh")?.addEventListener("click", async () => {
-      if (!await ask.confirm({title: "Fit the model from scratch?", yes: "Fit from scratch", danger: true,
+      if (!await ask.confirm({title: "Reset the model?", yes: "Reset the model", danger: true,
         text: "It starts from the model's priors instead of the last fit (the same as goodpush physio --fresh), then "
           + "updates the analysis and plan.\n\nA stopped sampling run's checkpoint is dropped, and the 5–95 % ranges "
-          + "are cleared until the next full run on the Model page."})) return;
-      api.action({action: "physio_fresh"}, "Fitting the model from scratch…");
+          + "are cleared until a sampling run on the Model page (about an hour)."})) return;
+      api.action({action: "physio_fresh"}, "Resetting the model…");
     });
     const sk = $("#savekey");
     if (sk) sk.addEventListener("click", async () => {
@@ -444,6 +452,8 @@ class SettingsPage extends Page {
     });
     $("#peerserve")?.addEventListener("change", (e) => api.saveOnly({action: "peer_serve", on: e.target.checked},
       e.target.checked ? "Paired computers can sync with this one" : "Not listening for other computers any more"));
+    $("#peershare")?.addEventListener("change", (e) => api.saveOnly({action: "peer_share", on: e.target.checked},
+      e.target.checked ? "The paired computers get the keys at the next sync" : "The keys aren't given to other computers any more"));
     $("#peerpair")?.addEventListener("click", () => api.saveOnly({action: "peer_pair"}, "Enter the code on the other computer"));
     $("#peerjoin")?.addEventListener("click", async () => {
       const b = $("#peerjoin"); b.disabled = true; b.textContent = "Allow it on the other computer…";
