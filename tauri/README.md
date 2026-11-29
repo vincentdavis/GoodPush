@@ -13,7 +13,7 @@ keeps up with upstream by merging, with nothing to port.
 | `spec_rewrite.py` | writes the server's PyInstaller spec from `packaging/goodpush.spec` with a few edits, so `packaging/` stays upstream's |
 | `ui/index.html` | what the window shows while the server starts |
 | `build_mac.sh` | builds, signs, notarizes and staples the macOS disk image, on your Mac |
-| `sync.sh` | merges upstream `main`, then your own branch, into the desktop app's branch |
+| `sync.sh` | merges your own branch, then upstream `main`, into the desktop app's branch |
 
 When it starts, the shell runs the server on the first free port from 8765 (another goodpush running, such as a
 development one, keeps its port) and shows its page once it listens. Closing the window leaves goodpush running,
@@ -63,11 +63,12 @@ Applications; both use the same athlete folders.
 On the desktop app's branch, with nothing uncommitted:
 
 ```bash
-tauri/sync.sh                 # upstream main, then origin's VMD-local-dev
-tauri/sync.sh other-branch    # upstream main, then origin's other-branch
+tauri/sync.sh                 # origin's VMD-local-dev, then upstream main
+tauri/sync.sh other-branch    # origin's other-branch, then upstream main
 ```
 
-It merges (never rebases or pushes), then checks that `packaging/goodpush.spec` still has what `spec_rewrite.py`
+Your branch goes first: it has upstream merged in with its conflicts settled, so merging upstream's main
+after it only brings what's newer. It merges (never rebases or pushes), then checks that `packaging/goodpush.spec` still has what `spec_rewrite.py`
 edits, and runs `tests/test_tauri_shell.py`. Build, try it, and push the branch.
 
 ### When a sync breaks the build
