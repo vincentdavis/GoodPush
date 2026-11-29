@@ -9,7 +9,7 @@
         <link rel="prefetch" href="_static/logo-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>API - GoodPush 0.4.1</title>
+        <title>API - GoodPush 0.5.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
@@ -168,7 +168,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="index.html"><div class="brand">GoodPush 0.4.1</div></a>
+      <a href="index.html"><div class="brand">GoodPush 0.5.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -302,7 +302,10 @@ and climbs (PhysioData.hr_hist_h, EVIDENCE);</p></li>
 <li><p>dose -&gt; an adaptation pool per state (gain matrix: which domain trains which state); the pool turns
 into capacity at rate rho * exp(-gamma F): you get stronger while recovering, slower while tired - the
 cost of fatigue is learned, not a set limit;</p></li>
-<li><p>capacity decays toward a detrained floor with its own time constant (TRAINED states only);</p></li>
+<li><p>capacity decays toward a detrained floor with its own time constant (TRAINED states only). The floor drifts
+slowly (v18): a random walk with a step a quarter (DRIFT_WEEKS, DRIFT_SD), centred on the data’s days - age, health
+and life change what you keep over the years, which training doesn’t explain and the weekly noise can’t hold (its
+changes decay back to the floor within the time constant). Forecasts keep the floor where it is now;</p></li>
 <li><p>Pmax and durability are slowly drifting levels (process noise only, no gains, no detraining): the
 data (no all-out sprints or long all-out efforts) can’t say how they respond to training - with
 gains, those chains didn’t mix (R-hat 2, 2026-10-25). Their floor / tau entries are then prior only;</p></li>
@@ -615,6 +618,12 @@ it costs - a one-sided term, log Phi((log reading - log state - bias) / sd).</p>
 <dt class="sig sig-object py" id="goodpush.physio.model.PhysioData.n_periods">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_periods</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#goodpush.physio.model.PhysioData.n_periods" title="Link to this definition">¶</a></dt>
 <dd><p>process-noise periods (NOISE_WEEKS weeks each) these days span.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="goodpush.physio.model.PhysioData.n_drifts">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_drifts</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#goodpush.physio.model.PhysioData.n_drifts" title="Link to this definition">¶</a></dt>
+<dd><p>floor-drift steps (DRIFT_WEEKS weeks each) these days span: one per period of noise periods.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -933,12 +942,37 @@ Compiled once per shape for the class (the data are arguments, not baked in): a 
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="goodpush.physio.model.PhysioModel.noise">
-<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">noise</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">p</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">a</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/physio/model.html#PhysioModel.noise"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.physio.model.PhysioModel.noise" title="Link to this definition">¶</a></dt>
-<dd><p>each day’s process noise: its share of the period’s change, x the day’s scale (PhysioData.noise_scale).</p>
+<dt class="sig sig-object py" id="goodpush.physio.model.PhysioModel.drift">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">drift</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">p</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">a</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/physio/model.html#PhysioModel.drift"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.physio.model.PhysioModel.drift" title="Link to this definition">¶</a></dt>
+<dd><p>the floors’ slow drift s (days, 5) on each padded day: the random walk of eta_drift (DRIFT_SD a step, 0 at
+the start), centred on the data’s days (<cite>live</cite>); 0 for the untrained states.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><em>Array</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.physio.model.PhysioModel.noise">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">noise</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">p</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">a</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/physio/model.html#PhysioModel.noise"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.physio.model.PhysioModel.noise" title="Link to this definition">¶</a></dt>
+<dd><p>each day’s process noise: its share of the period’s change, x the day’s scale (PhysioData.noise_scale);
+plus the floors’ drift s as the daily input k s (k = 1 / tau): x’ = … - k (x - floor - s).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>Array</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.physio.model.PhysioModel.ahead_dynamics">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ahead_dynamics</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">p</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">a</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/physio/model.html#PhysioModel.ahead_dynamics"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.physio.model.PhysioModel.ahead_dynamics" title="Link to this definition">¶</a></dt>
+<dd><p><cite>dynamics</cite> for days after the data: the floors where the drift left them on the last data day (a random
+walk’s expectation), so a forecast doesn’t return to the average floor. Without weekly noise, as before.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>dict</p>
 </dd>
 </dl>
 </dd></dl>
@@ -2580,9 +2614,10 @@ promises a gain (or MAX_ROUNDS). One forecast + gradient per parameter set and r
 
 <dl class="py method">
 <dt class="sig sig-object py" id="goodpush.models.physio.PhysioInputs.start">
-<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">start</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">acts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">daily</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioInputs.start"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioInputs.start" title="Link to this definition">¶</a></dt>
-<dd><p>the model’s first day: your first ride with power (else the first day). Months of rides without power
-before it left the starting state to its prior: an FTP setting from those months read as a career best.</p>
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">start</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">acts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">daily</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioInputs.start"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioInputs.start" title="Link to this definition">¶</a></dt>
+<dd><p>the model’s first day: your first ride with power (else the first day), or <cite>since</cite> ([physio] start) if
+that is later. Months of rides without power before it left the starting state to its prior: an FTP
+setting from those months read as a career best. A <cite>since</cite> that isn’t a date is ignored.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -2598,12 +2633,12 @@ before it left the starting state to its prior: an FTP setting from those months
 
 <dl class="py method">
 <dt class="sig sig-object py" id="goodpush.models.physio.PhysioInputs.build">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">build</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">acts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">daily</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ftp_history</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lthr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intervals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_hr</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">illnesses</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">severe</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioInputs.build"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioInputs.build" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">build</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">acts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">daily</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ftp_history</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lthr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intervals</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_hr</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">illnesses</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">severe</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioInputs.build"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioInputs.build" title="Link to this definition">¶</a></dt>
 <dd><p>intervals: models.intervals.IntervalLog (steady reps for the heart-rate curve), if there is one; max_hr: your
 maximum heart rate (efforts that reached it are all-out: metrics.effort_hr); illnesses: severe illnesses as
 (onset, comeback) dates (<cite>noise_scale</cite>). Starts at the first ride with power (<cite>start</cite>).
 severe: metrics.severe_hr.SevereSplit - the rides’ seconds with heart rate by their evidence of being severe
-(hr_hist_h); None: none (evidence 0, the power edges alone).</p>
+(hr_hist_h); None: none (evidence 0, the power edges alone). since: [physio] start (<cite>start</cite>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -2976,6 +3011,11 @@ only) and processed/physio_states.parquet (daily capacities; with draws also the
 <dd></dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.PROGRESS">
+<span class="sig-name descname"><span class="pre">PROGRESS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'physio_nuts_progress.log'</span></span><a class="headerlink" href="#goodpush.models.physio.PhysioRun.PROGRESS" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.SEVERE">
 <span class="sig-name descname"><span class="pre">SEVERE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'severe'</span></span><a class="headerlink" href="#goodpush.models.physio.PhysioRun.SEVERE" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
@@ -3070,6 +3110,24 @@ nothing (<cite>same_code</cite>).</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.same_start">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">same_start</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">st</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioRun.same_start"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioRun.same_start" title="Link to this definition">¶</a></dt>
+<dd><p>the stored fit began on the data’s first day ([physio] start moved: its days, noise weeks and draws mean
+other dates). A fit saved before the start was stored counts as the same.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>st</strong> (<em>dict</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>data</strong> (<a class="reference internal" href="#goodpush.physio.model.PhysioData" title="goodpush.physio.model.PhysioData"><em>PhysioData</em></a>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.stored">
 <span class="sig-name descname"><span class="pre">stored</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioRun.stored"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioRun.stored" title="Link to this definition">¶</a></dt>
 <dd><p>the saved fit, if it was made with this noise period (else its noise terms mean other weeks) and these
@@ -3099,7 +3157,7 @@ states (else the same parameter names mean other things: a structure change, e.g
 <dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.kept">
 <span class="sig-name descname"><span class="pre">kept</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">st</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioRun.kept"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioRun.kept" title="Link to this definition">¶</a></dt>
 <dd><p>the stored draws on this model’s parameters (new weeks’ noise from the prior) and the data day of the run
-that made them; none (and “”) when there are none or they belong to another model.</p>
+that made them; none (and “”) when there are none or they belong to another model or start day.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>st</strong> (<em>dict</em><em> | </em><em>None</em>)</p>
@@ -3117,6 +3175,57 @@ that made them; none (and “”) when there are none or they belong to another 
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.nuts_progress">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">nuts_progress</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processed</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioRun.nuts_progress"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioRun.nuts_progress" title="Link to this definition">¶</a></dt>
+<dd><p>the NUTS run holding LOCK (any process): {“kind” (full | refresh), “started”, “t” (epoch s), “line” (its
+last progress line)}; None when no run holds it, or it hasn’t said anything yet.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>dict | None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.tracked">
+<span class="sig-name descname"><span class="pre">tracked</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioRun.tracked"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioRun.tracked" title="Link to this definition">¶</a></dt>
+<dd><p><cite>progress</cite> that also keeps PROGRESS up to date (call with LOCK held; untrack() when the run ends).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>kind</strong> (<em>str</em>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.said">
+<span class="sig-name descname"><span class="pre">said</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">started</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">line</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioRun.said"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioRun.said" title="Link to this definition">¶</a></dt>
+<dd><p>one progress line: passed on, and written to PROGRESS (tracked).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>kind</strong> (<em>str</em>)</p></li>
+<li><p><strong>started</strong> (<em>float</em>)</p></li>
+<li><p><strong>line</strong> (<em>str</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.untrack">
+<span class="sig-name descname"><span class="pre">untrack</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioRun.untrack"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioRun.untrack" title="Link to this definition">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -3188,10 +3297,10 @@ baselines move a little every day).</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.save">
-<span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">z</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draws_day</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">info</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">print</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioRun.save"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioRun.save" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">z</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draws_day</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">info</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">print</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">made</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioRun.save"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioRun.save" title="Link to this definition">¶</a></dt>
 <dd><p>the fit (coefficients; draws on this machine), its daily states, what training does and the Model
-page’s diagnostics (<cite>info</cite>: a NUTS run’s, else the last run’s convergence is kept). <cite>draws_day</cite>: the data
-day of the run that made the draws (”” without). Each file is replaced whole (<cite>write_whole</cite>): the app may
+page’s diagnostics (<cite>info</cite>: a NUTS run’s, else the last run’s convergence is kept; <cite>made</cite>: how the best fit
+was made, <cite>made_by</cite>). <cite>draws_day</cite>: the data day of the run that made the draws (”” without). Each file is replaced whole (<cite>write_whole</cite>): the app may
 read them while a refresh in another process saves. Stored draws this fit doesn’t take (another model
 version, a fresh fit) are deleted - and said so (2026-11-13: a v14 run’s draws went without a word).</p>
 <dl class="field-list simple">
@@ -3199,10 +3308,35 @@ version, a fresh fit) are deleted - and said so (2026-11-13: a v14 run’s draws
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>draws_day</strong> (<em>str</em>)</p></li>
 <li><p><strong>info</strong> (<em>dict</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>made</strong> (<em>dict</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><em>DataFrame</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.KINDS">
+<span class="sig-name descname"><span class="pre">KINDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('update',</span> <span class="pre">'full',</span> <span class="pre">'fresh',</span> <span class="pre">'refresh')</span></span><a class="headerlink" href="#goodpush.models.physio.PhysioRun.KINDS" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.made_by">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">made_by</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">res</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">started</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioRun.made_by"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioRun.made_by" title="Link to this definition">¶</a></dt>
+<dd><p>how a best fit was made, for the Model page: when (local time), <cite>kind</cite> (KINDS), its L-BFGS iterations,
+-log posterior and optimiser message (PhysioFit.map’s MapResult), and how long it took. Printed before,
+then lost.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>kind</strong> (<em>str</em>)</p></li>
+<li><p><strong>started</strong> (<em>float</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>dict</p>
 </dd>
 </dl>
 </dd></dl>
@@ -3299,6 +3433,15 @@ one going on: RuntimeError). A mode-only fit keeps the stored draws (<cite>kept<
 <dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.fitted">
 <span class="sig-name descname"><span class="pre">fitted</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">samples</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maxiter</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nuts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fresh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_ess</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_minutes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">warmup</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioRun.fitted"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioRun.fitted" title="Link to this definition">¶</a></dt>
 <dd><p><cite>fit</cite> (its lock held when it runs NUTS).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioRun.split_made">
+<span class="sig-name descname"><span class="pre">split_made</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maxiter</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioRun.split_made"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioRun.split_made" title="Link to this definition">¶</a></dt>
+<dd><p>(data, model) with the rides’ heart-rate split: without daily states of this model (its first fit) the
+inputs (<cite>inputs</cite>) have none (SevereSplit reads the states), so a posterior mode is fitted and saved on power
+alone first, then the inputs are built again from its states. Else the first fit, its tiles and a first NUTS
+run would be power-only until older data changed (2026-11-28).</p>
 </dd></dl>
 
 <dl class="py method">
@@ -3499,7 +3642,8 @@ MAYBE_ASSUMED parameter whose draws stay at its prior, and Pmax always. [] witho
 <dt class="sig sig-object py" id="goodpush.models.physio.PhysioDiagnostics.sampling">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">sampling</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draws</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">info</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioDiagnostics.sampling"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioDiagnostics.sampling" title="Link to this definition">¶</a></dt>
 <dd><p>a NUTS run’s convergence: tiles, the slowest parameters, and per chain a trace of the log posterior and
-of today’s CP (draws in chain order, as PhysioFit.nuts returns them)</p>
+of today’s CP (draws in chain order, as PhysioFit.nuts returns them); which run it was (info’s “kind”: full /
+refresh) and the data it sampled (<cite>inputs</cite>)</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>info</strong> (<em>dict</em>)</p>
@@ -3568,12 +3712,14 @@ per source the learned bias and spread over all its readings</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="goodpush.models.physio.PhysioDiagnostics.training">
 <span class="sig-name descname"><span class="pre">training</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioDiagnostics.training"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioDiagnostics.training" title="Link to this definition">¶</a></dt>
-<dd><p>how much of the fitted path training alone gives: the model run again without its weekly unexplained
-changes (eta = 0). Per threshold (log watts): <cite>share</cite> of the fitted path’s variance over time the
-training-only path reproduces (1 = all of it), the typical change over CHANGE_DAYS of the fitted path and
-of the training-only one (%), and how the two changes go together (<cite>corr</cite>). Changes that follow the fitted
-ones but are smaller: a forecast from planned training has the direction right and is too flat. {} with
-fewer than two blocks of days.</p>
+<dd><p>how much of the fitted path training alone gives: the model run again without its unexplained changes
+(weekly noise and the floors’ slow drift: eta = eta_drift = 0). Per threshold (log watts): <cite>share</cite> of the
+fitted path’s variance over time the training-only path reproduces (1 = all of it), the typical change over
+CHANGE_DAYS of the fitted path and of the training-only one (%), and how the two changes go together
+(<cite>corr</cite>). Changes that follow the fitted ones but are smaller: a forecast from planned training has the
+direction right and is too flat. The slow drift apart (v18): <cite>level_pct</cite> its sd (% of watts) - what changed
+over the years without training explaining it - and <cite>share_besides_level</cite>, the share of the rest (the
+fitted path less the drift’s part) training gives. {} with fewer than two blocks of days.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>dict</p>
@@ -3582,15 +3728,113 @@ fewer than two blocks of days.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioDiagnostics.explained">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">explained</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">f</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioDiagnostics.explained"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioDiagnostics.explained" title="Link to this definition">¶</a></dt>
+<dd><p>the share of f’s variance over time that t reproduces (1 - var(f - t) / var(f), means apart).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>f</strong> (<em>ndarray</em>)</p></li>
+<li><p><strong>t</strong> (<em>ndarray</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>float | None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioDiagnostics.inputs">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">inputs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">d</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioDiagnostics.inputs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioDiagnostics.inputs" title="Link to this definition">¶</a></dt>
+<dd><p>what a fit on PhysioData <cite>d</cite> was given: its days (from the first, which [physio] start can move), the days
+with riding and their hours, and how many best powers and threshold readings</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>dict</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioDiagnostics.best">
+<span class="sig-name descname"><span class="pre">best</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioDiagnostics.best"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioDiagnostics.best" title="Link to this definition">¶</a></dt>
+<dd><p>today’s thresholds from the best fit (W; W’ in kJ): what <cite>previous</cite> compares the next fit with</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>dict</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioDiagnostics.GROUPS">
+<span class="sig-name descname"><span class="pre">GROUPS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'bias':</span> <span class="pre">'Reading</span> <span class="pre">biases</span> <span class="pre">and</span> <span class="pre">spreads',</span> <span class="pre">'floor':</span> <span class="pre">'Training</span> <span class="pre">effects</span> <span class="pre">and</span> <span class="pre">fade</span> <span class="pre">times',</span> <span class="pre">'hr_curve':</span> <span class="pre">'Heart</span> <span class="pre">rate</span> <span class="pre">and</span> <span class="pre">power',</span> <span class="pre">'hr_fatigue':</span> <span class="pre">'Heart</span> <span class="pre">rate</span> <span class="pre">and</span> <span class="pre">power',</span> <span class="pre">'hr_log_sd':</span> <span class="pre">'Heart</span> <span class="pre">rate</span> <span class="pre">and</span> <span class="pre">power',</span> <span class="pre">'hr_log_week_sd':</span> <span class="pre">'Heart</span> <span class="pre">rate</span> <span class="pre">and</span> <span class="pre">power',</span> <span class="pre">'hr_rep':</span> <span class="pre">'Heart</span> <span class="pre">rate</span> <span class="pre">and</span> <span class="pre">power',</span> <span class="pre">'log_deficit':</span> <span class="pre">'How</span> <span class="pre">rides</span> <span class="pre">fall</span> <span class="pre">short</span> <span class="pre">of</span> <span class="pre">all-out',</span> <span class="pre">'log_effect':</span> <span class="pre">'Training</span> <span class="pre">effects</span> <span class="pre">and</span> <span class="pre">fade</span> <span class="pre">times',</span> <span class="pre">'log_gamma':</span> <span class="pre">'Fatigue',</span> <span class="pre">'log_rate':</span> <span class="pre">'Training</span> <span class="pre">effects</span> <span class="pre">and</span> <span class="pre">fade</span> <span class="pre">times',</span> <span class="pre">'log_s_f':</span> <span class="pre">'Fatigue',</span> <span class="pre">'log_scale_kind':</span> <span class="pre">'How</span> <span class="pre">rides</span> <span class="pre">fall</span> <span class="pre">short</span> <span class="pre">of</span> <span class="pre">all-out',</span> <span class="pre">'log_sd':</span> <span class="pre">'Reading</span> <span class="pre">biases</span> <span class="pre">and</span> <span class="pre">spreads',</span> <span class="pre">'log_shape_m2':</span> <span class="pre">'How</span> <span class="pre">rides</span> <span class="pre">fall</span> <span class="pre">short</span> <span class="pre">of</span> <span class="pre">all-out',</span> <span class="pre">'log_tau':</span> <span class="pre">'Training</span> <span class="pre">effects</span> <span class="pre">and</span> <span class="pre">fade</span> <span class="pre">times',</span> <span class="pre">'log_tau_f':</span> <span class="pre">'Fatigue',</span> <span class="pre">'logit_pi':</span> <span class="pre">'How</span> <span class="pre">rides</span> <span class="pre">fall</span> <span class="pre">short</span> <span class="pre">of</span> <span class="pre">all-out',</span> <span class="pre">'x0':</span> <span class="pre">'Starting</span> <span class="pre">point'}</span></span><a class="headerlink" href="#goodpush.models.physio.PhysioDiagnostics.GROUPS" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioDiagnostics.LEFT_OUT">
+<span class="sig-name descname"><span class="pre">LEFT_OUT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('eta',</span> <span class="pre">'eta_drift')</span></span><a class="headerlink" href="#goodpush.models.physio.PhysioDiagnostics.LEFT_OUT" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioDiagnostics.parameters">
+<span class="sig-name descname"><span class="pre">parameters</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioDiagnostics.parameters"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioDiagnostics.parameters" title="Link to this definition">¶</a></dt>
+<dd><p>the fit’s parameters bar the noise (LEFT_OUT), on the model’s own scale (log / logit, as in the sampler
+details): group (GROUPS; “Other” for a block not named there), name, a reading source’s name for its bias /
+spread (<cite>of</cite>), the best fit, the prior’s mean and sd, and the 5-95 % over the draws (None without).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>list[dict]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioDiagnostics.set_aside">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">set_aside</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">acts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">first_day</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioDiagnostics.set_aside"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioDiagnostics.set_aside" title="Link to this definition">¶</a></dt>
+<dd><p>rides from <cite>first_day</cite> on whose power the power check set aside (metrics.power_check: activities’
+<cite>power_ignored</cite>), by reason: {“marked”: n, “heart rate”: n}, zeros where none</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>first_day</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>dict</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="goodpush.models.physio.PhysioDiagnostics.previous">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">previous</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">old</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">day</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioDiagnostics.previous"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioDiagnostics.previous" title="Link to this definition">¶</a></dt>
+<dd><p>the best fit’s numbers before the newest data day (<cite>old</cite>: the file this save replaces), so the app can say
+what the latest rides moved. Kept through refits of the same day; None across model versions.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>old</strong> (<em>dict</em>)</p></li>
+<li><p><strong>day</strong> (<em>str</em>)</p></li>
+<li><p><strong>version</strong> (<em>int</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>dict | None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="goodpush.models.physio.PhysioDiagnostics.save">
-<span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sampling</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draws_day</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioDiagnostics.save"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioDiagnostics.save" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sampling</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draws_day</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">made</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/goodpush/models/physio.html#PhysioDiagnostics.save"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#goodpush.models.physio.PhysioDiagnostics.save" title="Link to this definition">¶</a></dt>
 <dd><p><cite>draws_day</cite>: the data day of the run that made the draws (”” without draws): ranges older than the data
-say so in the app.</p>
+say so in the app. <cite>made</cite>: how the best fit was made (PhysioRun.made_by; None when not said).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>sampling</strong> (<em>dict</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>draws_day</strong> (<em>str</em>)</p></li>
+<li><p><strong>made</strong> (<em>dict</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -4277,6 +4521,7 @@ relative to it, as your past rides are to theirs).</p>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioData.hr_hours"><code class="docutils literal notranslate"><span class="pre">PhysioData.hr_hours</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioData.ridden"><code class="docutils literal notranslate"><span class="pre">PhysioData.ridden()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioData.n_periods"><code class="docutils literal notranslate"><span class="pre">PhysioData.n_periods</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.physio.model.PhysioData.n_drifts"><code class="docutils literal notranslate"><span class="pre">PhysioData.n_drifts</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioData.first_period"><code class="docutils literal notranslate"><span class="pre">PhysioData.first_period</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioData.until"><code class="docutils literal notranslate"><span class="pre">PhysioData.until()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioData.window"><code class="docutils literal notranslate"><span class="pre">PhysioData.window()</span></code></a></li>
@@ -4313,7 +4558,9 @@ relative to it, as your past rides are to theirs).</p>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioModel.step"><code class="docutils literal notranslate"><span class="pre">PhysioModel.step()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioModel.run"><code class="docutils literal notranslate"><span class="pre">PhysioModel.run()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioModel.dynamics"><code class="docutils literal notranslate"><span class="pre">PhysioModel.dynamics()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.physio.model.PhysioModel.drift"><code class="docutils literal notranslate"><span class="pre">PhysioModel.drift()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioModel.noise"><code class="docutils literal notranslate"><span class="pre">PhysioModel.noise()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.physio.model.PhysioModel.ahead_dynamics"><code class="docutils literal notranslate"><span class="pre">PhysioModel.ahead_dynamics()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioModel.simulate_of"><code class="docutils literal notranslate"><span class="pre">PhysioModel.simulate_of()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioModel.simulate"><code class="docutils literal notranslate"><span class="pre">PhysioModel.simulate()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.physio.model.PhysioModel.forecast"><code class="docutils literal notranslate"><span class="pre">PhysioModel.forecast()</span></code></a></li>
@@ -4554,6 +4801,7 @@ relative to it, as your past rides are to theirs).</p>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.RECENT_DAYS"><code class="docutils literal notranslate"><span class="pre">PhysioRun.RECENT_DAYS</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.JAX_CACHE"><code class="docutils literal notranslate"><span class="pre">PhysioRun.JAX_CACHE</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.LOCK"><code class="docutils literal notranslate"><span class="pre">PhysioRun.LOCK</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.PROGRESS"><code class="docutils literal notranslate"><span class="pre">PhysioRun.PROGRESS</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.SEVERE"><code class="docutils literal notranslate"><span class="pre">PhysioRun.SEVERE</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.FULL_RUN"><code class="docutils literal notranslate"><span class="pre">PhysioRun.FULL_RUN</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.ANALYSED"><code class="docutils literal notranslate"><span class="pre">PhysioRun.ANALYSED</span></code></a></li>
@@ -4563,16 +4811,23 @@ relative to it, as your past rides are to theirs).</p>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.analysed"><code class="docutils literal notranslate"><span class="pre">PhysioRun.analysed()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.mark"><code class="docutils literal notranslate"><span class="pre">PhysioRun.mark()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.inputs"><code class="docutils literal notranslate"><span class="pre">PhysioRun.inputs()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.same_start"><code class="docutils literal notranslate"><span class="pre">PhysioRun.same_start()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.stored"><code class="docutils literal notranslate"><span class="pre">PhysioRun.stored()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.same_model"><code class="docutils literal notranslate"><span class="pre">PhysioRun.same_model()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.kept"><code class="docutils literal notranslate"><span class="pre">PhysioRun.kept()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.nuts_running"><code class="docutils literal notranslate"><span class="pre">PhysioRun.nuts_running()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.nuts_progress"><code class="docutils literal notranslate"><span class="pre">PhysioRun.nuts_progress()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.tracked"><code class="docutils literal notranslate"><span class="pre">PhysioRun.tracked()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.said"><code class="docutils literal notranslate"><span class="pre">PhysioRun.said()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.untrack"><code class="docutils literal notranslate"><span class="pre">PhysioRun.untrack()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.priors"><code class="docutils literal notranslate"><span class="pre">PhysioRun.priors()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.structure"><code class="docutils literal notranslate"><span class="pre">PhysioRun.structure()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.warm_start"><code class="docutils literal notranslate"><span class="pre">PhysioRun.warm_start()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.key"><code class="docutils literal notranslate"><span class="pre">PhysioRun.key()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.history_key"><code class="docutils literal notranslate"><span class="pre">PhysioRun.history_key()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.save"><code class="docutils literal notranslate"><span class="pre">PhysioRun.save()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.KINDS"><code class="docutils literal notranslate"><span class="pre">PhysioRun.KINDS</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.made_by"><code class="docutils literal notranslate"><span class="pre">PhysioRun.made_by()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.WRITE_WAITS"><code class="docutils literal notranslate"><span class="pre">PhysioRun.WRITE_WAITS</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.write_whole"><code class="docutils literal notranslate"><span class="pre">PhysioRun.write_whole()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.version_on_disk"><code class="docutils literal notranslate"><span class="pre">PhysioRun.version_on_disk()</span></code></a></li>
@@ -4581,6 +4836,7 @@ relative to it, as your past rides are to theirs).</p>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.update"><code class="docutils literal notranslate"><span class="pre">PhysioRun.update()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.fit"><code class="docutils literal notranslate"><span class="pre">PhysioRun.fit()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.fitted"><code class="docutils literal notranslate"><span class="pre">PhysioRun.fitted()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.split_made"><code class="docutils literal notranslate"><span class="pre">PhysioRun.split_made()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.refresh"><code class="docutils literal notranslate"><span class="pre">PhysioRun.refresh()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.refreshed"><code class="docutils literal notranslate"><span class="pre">PhysioRun.refreshed()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioRun.check"><code class="docutils literal notranslate"><span class="pre">PhysioRun.check()</span></code></a></li>
@@ -4612,6 +4868,14 @@ relative to it, as your past rides are to theirs).</p>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioDiagnostics.CHANGE_DAYS"><code class="docutils literal notranslate"><span class="pre">PhysioDiagnostics.CHANGE_DAYS</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioDiagnostics.EXPLAINED"><code class="docutils literal notranslate"><span class="pre">PhysioDiagnostics.EXPLAINED</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioDiagnostics.training"><code class="docutils literal notranslate"><span class="pre">PhysioDiagnostics.training()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioDiagnostics.explained"><code class="docutils literal notranslate"><span class="pre">PhysioDiagnostics.explained()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioDiagnostics.inputs"><code class="docutils literal notranslate"><span class="pre">PhysioDiagnostics.inputs()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioDiagnostics.best"><code class="docutils literal notranslate"><span class="pre">PhysioDiagnostics.best()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioDiagnostics.GROUPS"><code class="docutils literal notranslate"><span class="pre">PhysioDiagnostics.GROUPS</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioDiagnostics.LEFT_OUT"><code class="docutils literal notranslate"><span class="pre">PhysioDiagnostics.LEFT_OUT</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioDiagnostics.parameters"><code class="docutils literal notranslate"><span class="pre">PhysioDiagnostics.parameters()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioDiagnostics.set_aside"><code class="docutils literal notranslate"><span class="pre">PhysioDiagnostics.set_aside()</span></code></a></li>
+<li><a class="reference internal" href="#goodpush.models.physio.PhysioDiagnostics.previous"><code class="docutils literal notranslate"><span class="pre">PhysioDiagnostics.previous()</span></code></a></li>
 <li><a class="reference internal" href="#goodpush.models.physio.PhysioDiagnostics.save"><code class="docutils literal notranslate"><span class="pre">PhysioDiagnostics.save()</span></code></a></li>
 </ul>
 </li>
@@ -4684,7 +4948,7 @@ relative to it, as your past rides are to theirs).</p>
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=11bb8181"></script>
+</div><script src="_static/documentation_options.js?v=67b26ddf"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

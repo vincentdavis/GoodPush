@@ -179,45 +179,65 @@ def test_the_model_starts_at_the_first_ride_with_power():
     assert PhysioInputs.start(acts.drop(columns="has_power"), daily) == days[0]
 
 
-def test_since_days_fits_on_the_recent_rides_from_the_start_of_a_quarter():
-    """2026-11-27: [physio] since_days - only about the last N days; the first day moves quarterly, not daily (the
-    weekly noise terms count from it, so a daily move would make every update a full fit)."""
+def test_physio_start_setting_moves_the_first_day_later_only():
+    """[physio] start: the model learns from that day on; never before the first ride with power or past the data."""
     from goodpush.models.physio import PhysioInputs
-    days = pd.date_range("2019-01-01", "2026-11-27")
-    acts = pd.DataFrame({"sport": ["ride", "ride"], "date": [days[10], days[-1]], "has_power": [True, True]})
+    days = pd.date_range("2026-03-02", periods=21)
+    acts = pd.DataFrame({"sport": ["ride", "ride"], "date": [days[0], days[5]], "has_power": [False, True]})
     daily = pd.DataFrame(index=days)
-    assert PhysioInputs.start(acts, daily) == days[10]                                    # 0: all your data
-    assert PhysioInputs.start(acts, daily, 365) == pd.Timestamp("2025-10-01")             # 2025-11-28 -> its quarter
-    assert PhysioInputs.start(acts, daily, 1825) == pd.Timestamp("2021-10-01")
-    assert PhysioInputs.start(acts, daily, 100000) == days[10]                            # longer than your data
-    for last in pd.date_range("2026-09-30", "2026-12-30"):                                # the same for a quarter
-        assert PhysioInputs.window_start(last, 365) == pd.Timestamp("2025-10-01")
-    assert PhysioInputs.window_start(pd.Timestamp("2026-12-31"), 365) == pd.Timestamp("2026-01-01")   # then on
+    assert PhysioInputs.start(acts, daily, "2026-03-12") == days[10]
+    assert PhysioInputs.start(acts, daily, "2026-03-03") == days[5]                # earlier than the first power
+    assert PhysioInputs.start(acts, daily, "2030-01-01") == days[-1]               # past the data: its last day
+    assert PhysioInputs.start(acts, daily, "") == days[5]                          # empty / not a date: ignored
+    assert PhysioInputs.start(acts, daily, "soon") == days[5]
 
 
-def test_a_stored_fit_from_another_first_day_is_not_gone_on_from(tmp_path):
-    """[physio] since_days moved the first day: the stored fit's noise weeks count from another day, so warm-starting
-    or keeping its draws by name would shift them - a full fit instead."""
+def test_a_fit_from_another_start_day_is_not_built_on(tmp_path, monkeypatch):
+    """[physio] start moved: the stored fit's days, noise weeks and draws mean other dates - a full fit, no draws."""
+    from types import SimpleNamespace
+    from goodpush.models.physio import PhysioRun
+    from goodpush.physio import PhysioModel
+    d = synthetic(n_days=84)
+    monkeypatch.setattr(PhysioRun, "inputs", lambda self: d)
+    run = PhysioRun(SimpleNamespace(processed=tmp_path, reports=tmp_path, cfg={}))
+    model, res, _, _ = run.fit(maxiter=50, progress=lambda s: None)
+    run.save(model, d, res.z, np.tile(res.z, (3, 1)), "2026-03-01")
+    model = PhysioModel(d)
+    assert run.same_start(run.stored(), d) and len(run.kept(model, run.stored(), d)[0]) == 3
+    with np.load(tmp_path / PhysioRun.FIT) as f:
+        st = {k: f[k] for k in f.files}
+    np.savez_compressed(tmp_path / PhysioRun.FIT, **st | {"start": np.array("2025-06-02")})
+    assert not run.same_start(run.stored(), d) and not len(run.kept(model, run.stored(), d)[0])
+    said = []
+    run.current(progress=said.append)
+    assert any("full fit" in s for s in said)
+    del st["start"]                                                               # saved before the start was kept
+    np.savez_compressed(tmp_path / PhysioRun.FIT, **st)
+    assert run.same_start(run.stored(), d)
+
+
+def test_a_first_fit_is_fitted_again_with_the_heart_rate_split(tmp_path, monkeypatch):
+    """2026-11-28: the rides' heart-rate split (SevereSplit) needs a fit's daily states, so a first fit was on power
+    alone - and stayed so (tiles, a first NUTS run) until older data changed. Now: a mode on power, its states saved,
+    the inputs built again and fitted from there; a later fit doesn't do it twice."""
     from types import SimpleNamespace
     from goodpush.models.physio import PhysioRun
     d = synthetic(n_days=84)
-
-    class Run(PhysioRun):
-        data = d
-
-        def inputs(self):
-            self._start = str(self.data.days[0])
-            return self.data
-
-    run = Run(SimpleNamespace(processed=tmp_path, reports=tmp_path, cfg={}))
-    run.inputs()
-    run.fit(maxiter=200)
-    assert run.first_day(run.stored()) == str(d.days[0]) and run.first_day({}) is None
-    run.data = d.window(28)                                        # four weeks later start
-    msgs = []
-    run.current(progress=msgs.append)
-    assert any("full fit" in m for m in msgs) and not any("new day(s)" in m for m in msgs)
-    assert run.first_day(run.stored()) == str(d.days[28])
+    built = []
+    monkeypatch.setattr(PhysioRun, "inputs",
+                        lambda self: built.append((self.processed / PhysioRun.STATES).exists()) or d)
+    run = PhysioRun(SimpleNamespace(processed=tmp_path, reports=tmp_path, cfg={}))
+    said = []
+    run.fit(maxiter=50, progress=said.append)
+    assert built == [False, True] and sum("power alone" in s for s in said) == 1
+    run.fit(maxiter=50, progress=said.append)
+    assert built == [False, True, True] and sum("power alone" in s for s in said) == 1
+    run.fit(maxiter=50, progress=said.append, data=d)              # data given (a run going on): taken as it is
+    assert len(built) == 3
+    for f in (PhysioRun.STATES, PhysioRun.FIT):
+        (tmp_path / f).unlink()
+    run.current(progress=said.append)                              # the app's first fit: built again too
+    assert built[-2:] == [False, True] and sum("power alone" in s for s in said) == 2
 
 
 def test_a_test_counts_only_where_it_reached_your_recent_best():
@@ -407,6 +427,38 @@ def test_numba_posterior_matches_jax():
         assert np.allclose(gn, np.asarray(gj), rtol=1e-7, atol=1e-7 * np.abs(gj).max())
     v, g = jax.value_and_grad(f.fast.potential)(jnp.asarray(w0))     # the JAX wrapper NUTS uses
     assert np.isclose(float(v), f.fast.value_and_grad(w0)[0]) and np.allclose(g, f.fast.value_and_grad(w0)[1])
+
+
+def test_the_floors_drift_slowly_in_jax_and_numba_alike():
+    """v18 (2026-11-28): the trained states' floors follow a random walk, a step every DRIFT_WEEKS weeks, centred on
+    the data's days; numba's value and gradient match JAX's with it moving; a forecast keeps the floor where the
+    drift left it (rest: the state settles at floor + the last day's drift, not at the average floor)."""
+    from goodpush.models.physio import PhysioDiagnostics
+    from goodpush.physio.model import DRIFT_WEEKS, TRAINED
+    d = synthetic(n_days=400)
+    m = PhysioModel(d)
+    assert d.n_drifts == (d.n_periods - 1) // DRIFT_WEEKS + 1 >= 4
+    f = PhysioFit(m)
+    rng = np.random.default_rng(11)
+    w0 = f.to_w(f.map(maxiter=200).z)
+    for w in (w0, w0 + 0.3 * rng.standard_normal(w0.size), rng.standard_normal(w0.size)):
+        vj, gj = f.value_and_grad(jnp.asarray(w), m.spec.layout, m.arrays)
+        vn, gn = f.fast.value_and_grad(w)
+        assert np.isclose(vn, float(vj), rtol=1e-10, atol=1e-8)
+        assert np.allclose(gn, np.asarray(gj), rtol=1e-7, atol=1e-7 * np.abs(gj).max())
+    o = m.spec.offsets["eta_drift"]
+    z = m.spec.mean.copy()
+    z[o + 3:o + 3 * d.n_drifts] = 2.0                           # the walk climbs every step
+    p = m.spec.unpack(jnp.asarray(z))
+    s = np.asarray(PhysioModel.drift(p, m.arrays))[:m.T]
+    assert np.allclose(s.mean(0), 0.0, atol=1e-12) and not s[:, TRAINED == 0].any() and s[-1, 0] > 0.05
+    assert np.allclose(np.asarray(PhysioModel.ahead_dynamics(p, m.arrays)["floor"]),
+                       np.asarray(p["floor"]) + s[-1])
+    n = 600
+    X, _ = m.forecast(z, np.zeros((n, d.hist_h.shape[1])), np.zeros(n))     # rest: back to the held floor
+    assert np.isclose(float(X[-1, 0]), float(p["floor"][0]) + s[-1, 0], atol=1e-3)
+    T = PhysioDiagnostics(m, f.to_z(w0), None).training()
+    assert {"share", "share_besides_level", "level_pct"} <= set(T["cp"])
 
 
 def test_numba_hessian_and_low_rank_whitening():
@@ -1161,7 +1213,7 @@ def test_runs_name_their_model_version_and_say_when_stored_draws_are_dropped(tmp
     said.clear()
     run.fit(maxiter=50, progress=said.append)                                    # this version: can't take them
     assert not (tmp_path / PhysioRun.DRAWS).exists()
-    assert any("draws (model v1) don't belong to this fit" in s and f"(model v{VERSION})" in s for s in said)
+    assert any("draws (model v1) don't belong to this fit" in s and f"(model v{VERSION}, from" in s for s in said)
     said.clear()
     run.fit(maxiter=50, progress=said.append)                                    # nothing left to drop: no message
     assert not any("don't belong" in s for s in said)
@@ -1490,13 +1542,8 @@ def test_an_illness_weeks_may_change_more():
 def test_severe_illnesses_from_the_analysis_reach_the_model(tmp_path, monkeypatch):
     """PhysioRun.inputs passes results.json's severe episodes (not milder ones) as illnesses."""
     from goodpush.models import physio as P
-    from types import SimpleNamespace
     seen = {}
-
-    def build(cls, *a):
-        seen["ill"] = a[6]
-        return SimpleNamespace(days=[])
-    monkeypatch.setattr(P.PhysioInputs, "build", classmethod(build))
+    monkeypatch.setattr(P.PhysioInputs, "build", classmethod(lambda cls, *a: seen.setdefault("ill", a[6])))
     monkeypatch.setattr(P.pd, "read_parquet", lambda p: pd.DataFrame())
     monkeypatch.setattr(P.PhysioRun, "keep_compiled", staticmethod(lambda path: None))
     import goodpush.models.intervals as I
@@ -1696,25 +1743,6 @@ def test_physio_load_chooses_key_sessions():
     assert PhysioLoad(m, m.spec.mean, 250.0).choose_sessions(wos, [], {}, {}) == ({}, None)
 
 
-def test_compiled_code_kept_apart_by_compression(tmp_path, monkeypatch):
-    """jax names a cache entry the same for zstd and zlib, so each compression gets its own folder (the installed app
-    on Python 3.12 and a 3.14 checkout shared one and read each other's entries wrong); entries from before go."""
-    from jax._src import compilation_cache as cc
-    from goodpush.models.physio import PhysioRun
-    assert PhysioRun.cache_codec() == ("zstd" if cc.zstd else "zstandard" if cc.zstandard else "zlib")
-    set_to = {}
-    monkeypatch.delenv("JAX_COMPILATION_CACHE_DIR", raising=False)
-    monkeypatch.setattr(jax.config, "update", lambda name, value: set_to.__setitem__(name, value))
-    (tmp_path / "jit_f-abc-cache").write_bytes(b"x")
-    (tmp_path / "jit_f-abc-atime").write_bytes(b"x")
-    (tmp_path / "zlib").mkdir()
-    (tmp_path / "zlib" / "jit_g-def-cache").write_bytes(b"x")
-    PhysioRun.keep_compiled(tmp_path)
-    assert set_to["jax_compilation_cache_dir"] == str(tmp_path / PhysioRun.cache_codec())
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["zlib"]
-    assert (tmp_path / "zlib" / "jit_g-def-cache").exists()
-
-
 def test_a_nuts_run_says_how_far_it_is_while_it_holds_the_lock(tmp_path):
     """PhysioRun.tracked keeps PROGRESS up to date; nuts_progress reads it only while a run holds LOCK
     (the Model page shows a run started from a terminal, or the weekly refresh)."""
@@ -1733,6 +1761,25 @@ def test_a_nuts_run_says_how_far_it_is_while_it_holds_the_lock(tmp_path):
     say("after the run")
     assert PhysioRun.nuts_progress(tmp_path) is None                  # no run holds LOCK
     assert said[-1] == "after the run" and said[0].startswith("physio model: starting")
+
+
+def test_compiled_code_kept_apart_by_compression(tmp_path, monkeypatch):
+    """jax names a cache entry the same for zstd and zlib, so each compression gets its own folder (the installed app
+    on Python 3.12 and a 3.14 checkout shared one and read each other's entries wrong); entries from before go."""
+    from jax._src import compilation_cache as cc
+    from goodpush.models.physio import PhysioRun
+    assert PhysioRun.cache_codec() == ("zstd" if cc.zstd else "zstandard" if cc.zstandard else "zlib")
+    set_to = {}
+    monkeypatch.delenv("JAX_COMPILATION_CACHE_DIR", raising=False)
+    monkeypatch.setattr(jax.config, "update", lambda name, value: set_to.__setitem__(name, value))
+    (tmp_path / "jit_f-abc-cache").write_bytes(b"x")
+    (tmp_path / "jit_f-abc-atime").write_bytes(b"x")
+    (tmp_path / "zlib").mkdir()
+    (tmp_path / "zlib" / "jit_g-def-cache").write_bytes(b"x")
+    PhysioRun.keep_compiled(tmp_path)
+    assert set_to["jax_compilation_cache_dir"] == str(tmp_path / PhysioRun.cache_codec())
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["zlib"]
+    assert (tmp_path / "zlib" / "jit_g-def-cache").exists()
 
 
 def test_model_page_says_what_the_fit_used_and_what_the_latest_rides_moved(tmp_path):
