@@ -3,7 +3,9 @@
 # signed (Developer ID, hardened runtime), in a disk image, notarized and stapled. Runs on this Mac, never on GitHub.
 #   tauri/build_mac.sh "Developer ID Application: NAME (TEAMID)" NOTARY_PROFILE
 # NOTARY_PROFILE: a notarytool keychain profile (xcrun notarytool store-credentials). Leave it "" to sign only, and
-# leave out both to build an unsigned app to try on this Mac. Run from anywhere; writes build/tauri/.
+# leave out both for an unsigned (ad-hoc signed) app and disk image, named ...-unsigned: macOS blocks it once
+# downloaded until you allow it (System Settings > Privacy & Security > Open Anyway). Run from anywhere; writes
+# build/tauri/.
 set -euo pipefail
 ID="${1:-}"; PROFILE="${2:-}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
@@ -33,30 +35,32 @@ mkdir -p "$APP/Contents/Helpers" && ditto "$SERVER" "$APP/Contents/Helpers/goodp
 NAME="goodpush-desktop-$SEMVER-mac-$(uname -m)"
 
 if [ -z "$ID" ]; then
-  echo "== no signing identity: ad-hoc signed, for this Mac only"
+  echo "== 4/6 no signing identity: ad-hoc signed"
   codesign --force --deep --sign - --entitlements "$ENT" "$APP"
-  echo "built $APP"; exit 0
+  NAME="$NAME-unsigned"
+else
+  echo "== 4/6 signing, inside out"
+  sign() { codesign --force --timestamp --options runtime --entitlements "$ENT" --sign "$ID" "$@"; }
+  INNER="$APP/Contents/Helpers/goodpush-server.app"
+  find "$INNER/Contents" -type f ! -path "*/Contents/MacOS/goodpush" -print0 | xargs -0 file | grep Mach-O |
+    cut -d: -f1 | while IFS= read -r f; do sign "$f"; done
+  find "$INNER" -name "*.framework" -type d -print0 | xargs -0 -I{} codesign --force --timestamp --options runtime --sign "$ID" {}
+  sign "$INNER"
+  sign "$APP/Contents/MacOS/"*
+  sign "$APP"
+  codesign --verify --deep --strict --verbose=2 "$APP"
 fi
-
-echo "== 4/6 signing, inside out"
-sign() { codesign --force --timestamp --options runtime --entitlements "$ENT" --sign "$ID" "$@"; }
-INNER="$APP/Contents/Helpers/goodpush-server.app"
-find "$INNER/Contents" -type f ! -path "*/Contents/MacOS/goodpush" -print0 | xargs -0 file | grep Mach-O |
-  cut -d: -f1 | while IFS= read -r f; do sign "$f"; done
-find "$INNER" -name "*.framework" -type d -print0 | xargs -0 -I{} codesign --force --timestamp --options runtime --sign "$ID" {}
-sign "$INNER"
-sign "$APP/Contents/MacOS/"*
-sign "$APP"
-codesign --verify --deep --strict --verbose=2 "$APP"
 
 echo "== 5/6 the disk image"
 rm -rf "$OUT/dmg" "$OUT/$NAME.dmg" && mkdir "$OUT/dmg"
 cp -R "$APP" LICENSE DISCLAIMER.md packaging/THIRD_PARTY_NOTICES.txt "$OUT/dmg/"
 ln -s /Applications "$OUT/dmg/Applications"
 hdiutil create -volname "GoodPush Desktop" -srcfolder "$OUT/dmg" -ov -format UDZO "$OUT/$NAME.dmg" && rm -rf "$OUT/dmg"
-codesign --force --timestamp --sign "$ID" "$OUT/$NAME.dmg"
+if [ -n "$ID" ]; then
+  codesign --force --timestamp --sign "$ID" "$OUT/$NAME.dmg"
+fi
 
-if [ -n "$PROFILE" ]; then
+if [ -n "$ID" ] && [ -n "$PROFILE" ]; then
   echo "== 6/6 notarizing (a few minutes)"
   xcrun notarytool submit "$OUT/$NAME.dmg" --keychain-profile "$PROFILE" --wait
   xcrun stapler staple "$OUT/$NAME.dmg"

@@ -8,6 +8,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::fs::File;
+#[cfg(not(unix))]
+use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -115,7 +117,8 @@ impl Server {
         }
     }
 
-    /// this app quits: ask the server to stop (SIGTERM: it shuts down as on the page's Quit), then make sure
+    /// this app quits: ask the server to stop (SIGTERM, or on Windows the page's Quit: it shuts down as on the
+    /// page's Quit), then make sure
     fn stop(&self) {
         self.stopping.store(true, Ordering::SeqCst);
         let Some(mut child) = self.child.lock().unwrap().take() else { return };
@@ -123,6 +126,8 @@ impl Server {
         unsafe {
             libc::kill(child.id() as libc::pid_t, libc::SIGTERM);
         }
+        #[cfg(not(unix))]
+        self.quit_request();
         let until = Instant::now() + Self::STOP_GRACE;
         while Instant::now() < until {
             if !matches!(child.try_wait(), Ok(None)) {
@@ -132,6 +137,25 @@ impl Server {
         }
         let _ = child.kill();
         let _ = child.wait();
+    }
+
+    /// Windows has no SIGTERM: what the page's Quit sends (forced: a running job stops, as with SIGTERM)
+    #[cfg(not(unix))]
+    fn quit_request(&self) {
+        let body = r#"{"action": "quit", "force": true}"#;
+        let request = format!(
+            "POST /api/action HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nContent-Type: application/json\r\nX-GoodPush: 1\r\n\
+             Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            self.port,
+            body.len()
+        );
+        let addr = SocketAddr::from(([127, 0, 0, 1], self.port));
+        if let Ok(mut s) = TcpStream::connect_timeout(&addr, Duration::from_millis(500)) {
+            let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+            if s.write_all(request.as_bytes()).is_ok() {
+                let _ = s.read(&mut [0u8; 512]);
+            }
+        }
     }
 
     /// until the server listens, then its page in the window; when it ends by itself, this app ends too

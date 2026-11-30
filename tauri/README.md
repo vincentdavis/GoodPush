@@ -13,6 +13,7 @@ keeps up with upstream by merging, with nothing to port.
 | `spec_rewrite.py` | writes the server's PyInstaller spec from `packaging/goodpush.spec` with a few edits, so `packaging/` stays upstream's |
 | `ui/index.html` | what the window shows while the server starts |
 | `build_mac.sh` | builds, signs, notarizes and staples the macOS disk image, on your Mac |
+| `build_windows.ps1` | builds the Windows .zip (not code-signed), on a Windows computer or GitHub Actions |
 | `sync.sh` | merges your own branch, then upstream `main`, into the desktop app's branch |
 
 When it starts, the shell runs the server on the first free port from 8765 (another goodpush running, such as a
@@ -52,8 +53,30 @@ tauri/build_mac.sh "Developer ID Application: NAME (TEAMID)" NOTARY_PROFILE
 ```
 
 It writes `build/tauri/goodpush-desktop-VERSION-mac-arm64.dmg`. Without arguments it builds an ad-hoc signed app
-(`build/tauri/GoodPush Desktop.app`) to try on this Mac only. The server is built with Python 3.12 in
-`.venv-build`, as the installed app is (`GOODPUSH_BUILD_PYTHON` changes it). GitHub Actions doesn't build it.
+(`build/tauri/GoodPush Desktop.app`) and `...-mac-arm64-unsigned.dmg`: macOS blocks that once downloaded, until
+you allow it (System Settings > Privacy & Security > Open Anyway). The server is built with Python 3.12 in
+`.venv-build`, as the installed app is (`GOODPUSH_BUILD_PYTHON` changes it).
+
+## Build for Windows
+
+On Windows, with uv, Node and Rust (PowerShell 7):
+
+```powershell
+pwsh tauri/build_windows.ps1
+```
+
+It writes `build/tauri/goodpush-desktop-VERSION-windows-x64-unsigned.zip`: a `GoodPush Desktop` folder with
+`GoodPush Desktop.exe` and the server next to it (`goodpush-server\goodpush.exe`). Unpack it anywhere and run the
+.exe; it isn't code-signed, so SmartScreen asks the first time (More info > Run anyway). The window is Microsoft
+Edge WebView2, which Windows 10 and 11 have. Windows has no SIGTERM: Quit sends the server the page's Quit instead,
+and the server stops by itself when the desktop app ends (`sidecar.py`, `ShellServer.wait_windows`). Its log is in
+`%LOCALAPPDATA%\io.github.goodpush.desktop\logs\server.log`.
+
+## Test builds on GitHub Actions
+
+`.github/workflows/desktop.yml` runs on each push to the `tauri` branch: it builds both unsigned (the Mac disk image
+and the Windows .zip) onto the `desktop-build` pre-release, replaced by each run. The signed, notarized
+Mac release stays a local build.
 
 The app is called GoodPush Desktop so that it doesn't replace the installed browser app (`goodpush.app`) in
 Applications; both use the same athlete folders.

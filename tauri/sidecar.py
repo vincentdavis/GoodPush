@@ -21,9 +21,12 @@ from pathlib import Path
 
 class ShellServer:
     """goodpush's server for the desktop app's window: the installed app's (launcher.App) without its browser tab
-    and tray icon, ended by the app (SIGTERM, or the app gone) or by the page's Quit."""
+    and tray icon, ended by the app (SIGTERM; on Windows, which has none, the page's Quit sent by the app), by the
+    app gone, or by the page's Quit."""
     FLAG = "--tauri-serve"
     WATCH_S = 1.0                                # how often it checks the desktop app is still there
+    SYNCHRONIZE = 0x00100000                     # Windows: the right to wait for a process to end
+    INFINITE = 0xFFFFFFFF
 
     def __init__(self, port: int):
         self.port = port
@@ -31,9 +34,15 @@ class ShellServer:
 
     @staticmethod
     def caches() -> None:
-        """numba's compiled kernels in this computer's cache folder, never inside the signed app."""
-        if getattr(sys, "frozen", False) and sys.platform == "darwin":
+        """numba's compiled kernels in this computer's cache folder, never inside the app (signed, or in Program
+        Files where it can't write)."""
+        if not getattr(sys, "frozen", False):
+            return
+        if sys.platform == "darwin":
             os.environ.setdefault("NUMBA_CACHE_DIR", str(Path.home() / "Library" / "Caches" / "goodpush" / "numba"))
+        elif sys.platform == "win32":
+            local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+            os.environ.setdefault("NUMBA_CACHE_DIR", str(Path(local) / "goodpush" / "numba"))
 
     def run(self) -> None:
         from goodpush.folders import Folders
@@ -53,11 +62,36 @@ class ShellServer:
 
     def watch(self, parent: int) -> None:
         """the desktop app that started this went (crashed, force-quit): stop, rather than hold its port."""
+        if sys.platform == "win32":
+            if self.wait_windows(parent) and not self.app.stopped.is_set():
+                self.app.quit()
+            return
         while not self.app.stopped.is_set():
             if os.getppid() != parent:
                 self.app.quit()
                 return
             time.sleep(self.WATCH_S)
+
+    @classmethod
+    def wait_windows(cls, parent: int, kernel32=None) -> bool:
+        """Windows: until the desktop app ends (a process isn't re-parented there, so os.getppid() doesn't change
+        when it goes); False when it can't be watched."""
+        if kernel32 is None:
+            import ctypes
+            from ctypes import wintypes
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+            kernel32.OpenProcess.restype = wintypes.HANDLE
+            kernel32.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+            kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        handle = kernel32.OpenProcess(cls.SYNCHRONIZE, False, parent)
+        if not handle:
+            return False
+        try:
+            kernel32.WaitForSingleObject(handle, cls.INFINITE)
+        finally:
+            kernel32.CloseHandle(handle)
+        return True
 
     @classmethod
     def main(cls, argv: list[str] | None = None) -> None:

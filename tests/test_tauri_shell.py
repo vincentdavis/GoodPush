@@ -80,9 +80,59 @@ def test_server_stops_when_the_desktop_app_goes(monkeypatch):
     srv = sidecar.ShellServer(0)
     srv.app = FakeApp()
     monkeypatch.setattr(srv, "WATCH_S", 0.01)
+    monkeypatch.setattr(sidecar.sys, "platform", "darwin")    # macOS, Linux: a process is re-parented
     monkeypatch.setattr(sidecar.os, "getppid", lambda: 1)     # re-parented: the desktop app is gone
     srv.watch(parent=4242)
     assert srv.app.quits == 1
+
+
+class FakeKernel32:
+    """the three kernel32 calls ShellServer.wait_windows makes, recorded."""
+
+    def __init__(self, handle: int):
+        self.handle = handle
+        self.calls = []
+
+    def OpenProcess(self, access, inherit, pid):
+        self.calls.append(("open", access, pid))
+        return self.handle
+
+    def WaitForSingleObject(self, handle, ms):
+        self.calls.append(("wait", handle, ms))
+
+    def CloseHandle(self, handle):
+        self.calls.append(("close", handle))
+
+
+def test_windows_waits_for_the_desktop_app_to_end():
+    k = FakeKernel32(handle=7)
+    assert sidecar.ShellServer.wait_windows(4242, k)
+    S = sidecar.ShellServer
+    assert k.calls == [("open", S.SYNCHRONIZE, 4242), ("wait", 7, S.INFINITE), ("close", 7)]
+
+
+def test_windows_without_the_desktop_app_to_watch():
+    k = FakeKernel32(handle=0)                  # OpenProcess failed: no such process, or no right to wait on it
+    assert not sidecar.ShellServer.wait_windows(4242, k)
+    assert [c[0] for c in k.calls] == ["open"]
+
+
+def test_windows_server_stops_when_the_desktop_app_ends(monkeypatch):
+    srv = sidecar.ShellServer(0)
+    srv.app = FakeApp()
+    monkeypatch.setattr(sidecar.sys, "platform", "win32")
+    monkeypatch.setattr(sidecar.ShellServer, "wait_windows", classmethod(lambda cls, parent: True))
+    srv.watch(parent=4242)
+    assert srv.app.quits == 1
+
+
+def test_numba_cache_outside_the_windows_app(monkeypatch, tmp_path):
+    monkeypatch.setattr(sidecar.sys, "platform", "win32")
+    monkeypatch.setattr(sidecar.sys, "frozen", True, raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.delenv("NUMBA_CACHE_DIR", raising=False)
+    sidecar.ShellServer.caches()
+    assert sidecar.os.environ["NUMBA_CACHE_DIR"] == str(tmp_path / "goodpush" / "numba")
 
 
 def test_server_stops_on_sigterm():
