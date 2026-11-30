@@ -3,7 +3,7 @@
 # upstream's main (GoodPush/GoodPush), merged into the branch you're on. Nothing is pushed or rebased.
 #   tauri/sync.sh [YOUR_BRANCH]
 # Then build (tauri/build_mac.sh) and push this branch yourself. A merge that stops on a conflict leaves it for you
-# to finish (git status); tauri/ is the desktop app's alone, so a conflict there means a sync went wrong.
+# to finish (git status); in tauri/, take upstream's file (tauri/FORK.md).
 set -euo pipefail
 MINE="${1:-VMD-local-dev}"
 cd "$(dirname "$0")/.."

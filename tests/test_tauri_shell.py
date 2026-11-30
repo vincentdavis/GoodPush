@@ -1,6 +1,6 @@
 """The desktop app (tauri/): its server entry point and the PyInstaller spec it writes from packaging/goodpush.spec.
 
-The spec test is the one a sync with upstream trips first: a change to packaging/goodpush.spec where the desktop app
+The spec test is the one a change to packaging/goodpush.spec trips first: a change where the desktop app
 edits it fails here, before a build does."""
 from __future__ import annotations
 
@@ -42,13 +42,13 @@ def test_spec_rewrite_applies_to_packaging_spec():
     assert '"icon.png"' not in text and '"../LICENSE"' not in text   # every path absolute
 
 
-def test_spec_rewrite_names_what_upstream_changed():
+def test_spec_rewrite_names_what_changed():
     s = rewrite.SpecRewrite(rewrite.SpecRewrite().source.replace('["goodpush_app.py"]', '["launcher.py"]'))
     with pytest.raises(ValueError, match="goodpush_app.py"):
         s.text()
 
 
-def test_spec_rewrite_skips_fixes_upstream_already_has():
+def test_spec_rewrite_skips_fixes_the_spec_already_has():
     fixed = rewrite.SpecRewrite().source.replace('collect_data_files("goodpush")',
                                                  'collect_data_files("goodpush", include_py_files=True)')
     text = rewrite.SpecRewrite(fixed).text()

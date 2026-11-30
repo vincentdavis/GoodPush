@@ -1,8 +1,8 @@
 # GoodPush Desktop (Tauri)
 
-GoodPush in a window of its own instead of a browser tab. This folder is the only thing the desktop app adds to
-the repository: the app itself (pages, server, analysis, Ride now) is the same code as the browser app, so it
-keeps up with upstream by merging, with nothing to port.
+GoodPush in a window of its own instead of a browser tab, for Macs, Windows and Linux. This folder is all the desktop app
+adds: the app itself (pages, server, analysis, Ride now) is the same code as the browser app, so every change to
+it reaches the desktop app too, with nothing to port.
 
 ## How it works
 
@@ -10,12 +10,11 @@ keeps up with upstream by merging, with nothing to port.
 |---|---|
 | `src-tauri/` | the Tauri shell (Rust): the window, the tray icon, starting and stopping goodpush's server |
 | `sidecar.py` | the server's entry point: `goodpush --tauri-serve PORT` (the installed app's server, no browser or tray); any other arguments are the command line |
-| `spec_rewrite.py` | writes the server's PyInstaller spec from `packaging/goodpush.spec` with a few edits, so `packaging/` stays upstream's |
+| `spec_rewrite.py` | writes the server's PyInstaller spec from `packaging/goodpush.spec` with a few edits, so there is one spec to keep up |
 | `ui/index.html` | what the window shows while the server starts |
 | `build_mac.sh` | builds, signs, notarizes and staples the macOS disk image, on your Mac |
 | `build_windows.ps1` | builds the Windows .zip (not code-signed), on a Windows computer or GitHub Actions |
 | `build_linux.sh` | builds the Linux .tar.gz, on a Linux computer or GitHub Actions |
-| `sync.sh` | merges your own branch, then upstream `main`, into the desktop app's branch |
 
 When it starts, the shell runs the server on the first free port from 8765 (another goodpush running, such as a
 development one, keeps its port) and shows its page once it listens. Closing the window leaves goodpush running,
@@ -94,33 +93,20 @@ It writes `build/tauri/goodpush-desktop-VERSION-linux-x86_64.tar.gz`: a `goodpus
 `goodpush-desktop/goodpush-desktop`. It needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`) and, for the tray icon,
 `libayatana-appindicator3-1`. Its log is in `~/.local/share/io.github.goodpush.desktop/logs/server.log`.
 
-## Test builds on GitHub Actions
+## Builds on GitHub Actions
 
-`.github/workflows/desktop.yml` runs on each push to the `tauri` branch: it builds them all unsigned (the Apple
-Silicon and Intel Mac disk images, the Windows .zip, the Linux .tar.gz) onto the `desktop-build` pre-release,
-replaced by each run. The signed, notarized Mac release stays a local build.
+The installers' workflow (`.github/workflows/build.yml`) builds the desktop app next to the browser app's
+installers: its `desktop` job runs `build_mac.sh` on Apple Silicon and Intel (no signing identity: the
+`...-unsigned.dmg`), `build_windows.ps1` and `build_linux.sh`, and puts them on the same release. A tag's release
+goes public once all of them are on it.
 
 The app is called GoodPush Desktop so that it doesn't replace the installed browser app (`goodpush.app`) in
 Applications; both use the same athlete folders.
 
-## Keep it up to date
+## When packaging/goodpush.spec changes
 
-On the desktop app's branch, with nothing uncommitted:
-
-```bash
-tauri/sync.sh                 # origin's VMD-local-dev, then upstream main
-tauri/sync.sh other-branch    # origin's other-branch, then upstream main
-```
-
-Your branch goes first: it has upstream merged in with its conflicts settled, so merging upstream's main
-after it only brings what's newer. It merges (never rebases or pushes), then checks that `packaging/goodpush.spec` still has what `spec_rewrite.py`
-edits, and runs `tests/test_tauri_shell.py`. Build, try it, and push the branch.
-
-### When a sync breaks the build
-
-- `spec_rewrite.py --check` fails: upstream changed a line of `packaging/goodpush.spec` the desktop app edits.
-  Change that `Edit` in `spec_rewrite.py` to the new text. Fixes marked `required=False` are skipped once upstream
-  has them; delete them then.
+- `spec_rewrite.py --check` fails (and `tests/test_tauri_shell.py` with it): a line of `packaging/goodpush.spec`
+  the desktop app edits changed. Change that `Edit` in `spec_rewrite.py` to the new text. Fixes marked
+  `required=False` are skipped once the spec has them; delete them then.
 - The server doesn't start: the window says so and names its log
-  (`~/Library/Logs/io.github.goodpush.desktop/server.log`).
-- A merge conflict in `tauri/`: nothing upstream touches `tauri/`, so it came from your own branch.
+  (`~/Library/Logs/io.github.goodpush.desktop/server.log`; on Windows and Linux, the folders above).

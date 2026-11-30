@@ -3,11 +3,10 @@
     python tauri/spec_rewrite.py OUT.spec      write it (tauri/build_mac.sh does, then runs pyinstaller OUT.spec)
     python tauri/spec_rewrite.py --check       only check that packaging/goodpush.spec still has what it changes
 
-The desktop app keeps no spec of its own, so a change upstream makes to packaging/goodpush.spec (a new library, a
-file left out) reaches the desktop app with the next sync, and nothing in packaging/ differs from upstream. What
-the desktop app needs differently is a list of edits here. A required edit whose text upstream changed stops the
-build with the text it looked for (tauri/README.md, "When a sync breaks the build"); a fix is skipped once
-upstream has it.
+The desktop app keeps no spec of its own, so a change to packaging/goodpush.spec (a new library, a file left out)
+reaches the desktop app too. What the desktop app needs differently is a list of edits here. A required edit whose
+text changed stops the build with the text it looked for (tauri/README.md, "When packaging/goodpush.spec
+changes"); a fix is skipped once the spec has it.
 """
 from __future__ import annotations
 
@@ -20,7 +19,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 @dataclass(frozen=True)
 class Edit:
-    """one change to the spec's text: `old` -> `new`; `required` ones must find `old` (fixes may be upstream)."""
+    """one change to the spec's text: `old` -> `new`; `required` ones must find `old` (a fix may be in it already)."""
     why: str
     old: str
     new: str
