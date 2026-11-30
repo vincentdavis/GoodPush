@@ -4,9 +4,9 @@
     python tauri/spec_rewrite.py --check       only check that packaging/goodpush.spec still has what it changes
 
 The desktop app keeps no spec of its own, so a change to packaging/goodpush.spec (a new library, a file left out)
-reaches the desktop app too. What the desktop app needs differently is a list of edits here. A required edit whose
+reaches the desktop app too. What the desktop app needs differently is a list of edits here. An edit whose
 text changed stops the build with the text it looked for (tauri/README.md, "When packaging/goodpush.spec
-changes"); a fix is skipped once the spec has it.
+changes"). Fixes the installers need too go in packaging/goodpush.spec itself, not here.
 """
 from __future__ import annotations
 
@@ -19,11 +19,10 @@ REPO = Path(__file__).resolve().parents[1]
 
 @dataclass(frozen=True)
 class Edit:
-    """one change to the spec's text: `old` -> `new`; `required` ones must find `old` (a fix may be in it already)."""
+    """one change to the spec's text: `old` -> `new` (the spec must have `old`)."""
     why: str
     old: str
     new: str
-    required: bool = True
 
 
 class SpecRewrite:
@@ -52,16 +51,11 @@ class SpecRewrite:
                  f'bundle_identifier="{self.BUNDLE_ID}"'),
             Edit("no Qt WebEngine: the desktop app's window shows the page (about 200 MB less)",
                  '"PySide6.QtQml",', '"PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtQml",'),
-            Edit("fix: the physio model and numba's cache need goodpush's .py files in the bundle",
-                 'collect_data_files("goodpush")', 'collect_data_files("goodpush", include_py_files=True)',
-                 required=False),
-            Edit("fix: pyarrow.lib links libarrow_substrait (pyarrow 26): leaving it out breaks parquet",
-                 '("flight", "arrow_s3", "substrait", ', '("flight", "arrow_s3", ', required=False),
         ]
 
     def missing(self) -> list[Edit]:
-        """the required edits whose text packaging/goodpush.spec no longer has."""
-        return [e for e in self.edits() if e.required and e.old not in self.source]
+        """the edits whose text packaging/goodpush.spec no longer has."""
+        return [e for e in self.edits() if e.old not in self.source]
 
     def text(self) -> str:
         gone = self.missing()

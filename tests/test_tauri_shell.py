@@ -48,11 +48,13 @@ def test_spec_rewrite_names_what_changed():
         s.text()
 
 
-def test_spec_rewrite_skips_fixes_the_spec_already_has():
-    fixed = rewrite.SpecRewrite().source.replace('collect_data_files("goodpush")',
-                                                 'collect_data_files("goodpush", include_py_files=True)')
-    text = rewrite.SpecRewrite(fixed).text()
-    assert text.count("include_py_files=True") == 1
+def test_installers_spec_keeps_what_the_bundles_need():
+    """both apps' bundles: goodpush's .py files (the physio model, numba's cache) and pyarrow's libarrow_substrait
+    (pyarrow.lib links it: parquet breaks without it)."""
+    spec = rewrite.SpecRewrite().source
+    assert 'collect_data_files("goodpush", include_py_files=True)' in spec
+    unused_files = spec.split("UNUSED_FILES = (")[1].split(")")[0]
+    assert '"substrait"' not in unused_files
 
 
 def test_spec_rewrite_check_and_write(tmp_path):

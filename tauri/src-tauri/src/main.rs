@@ -4,11 +4,11 @@
 //! Everything the app does stays in goodpush (Python): this shell starts the server, shows its page, sends other
 //! sites and downloads where a browser would, and stops the server when it quits. Ride now works as in the
 //! installed app: the server starts the ride window from its own bundle, here inside this app (so macOS asks this
-//! app for Bluetooth; Info.plist says why). The page's Quit stops the server, and this app with it.
+//! app for Bluetooth; Info.plist says why). The page's Quit stops the server, and this app with it. A goodpush
+//! already running (the installed app, `goodpush app`) is shown instead: never two servers on one athlete folder.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::fs::File;
-#[cfg(not(unix))]
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -26,12 +26,14 @@ use tauri_plugin_opener::OpenerExt;
 
 const MAIN: &str = "main";
 
-/// goodpush's server, a process of its own: where it listens, and how to stop it.
+/// goodpush's server: this app's own process, or a goodpush already running (`own` false: this app neither
+/// started it nor stops it); where it listens, and how to stop it.
 struct Server {
     child: Mutex<Option<Child>>,
     port: u16,
     log: PathBuf,
     stopping: AtomicBool,
+    own: bool,
 }
 
 impl Server {
@@ -42,6 +44,36 @@ impl Server {
     const START_TIMEOUT: Duration = Duration::from_secs(240);
     const STOP_GRACE: Duration = Duration::from_secs(5);
     const POLL: Duration = Duration::from_millis(300);
+    /// how often this app checks that a goodpush it didn't start is still there
+    const OTHERS_POLL: Duration = Duration::from_secs(2);
+    const ASK_TIMEOUT: Duration = Duration::from_secs(2);
+
+    /// what a request to 127.0.0.1:port answered (all of it: the server closes the connection), None = nothing
+    fn ask(port: u16, request: &str) -> Option<String> {
+        let addr = SocketAddr::from(([127, 0, 0, 1], port));
+        let mut s = TcpStream::connect_timeout(&addr, Duration::from_millis(500)).ok()?;
+        s.set_read_timeout(Some(Self::ASK_TIMEOUT)).ok()?;
+        s.write_all(request.as_bytes()).ok()?;
+        let mut out = Vec::new();
+        let _ = s.read_to_end(&mut out);           // a timeout keeps what came
+        Some(String::from_utf8_lossy(&out).into_owned())
+    }
+
+    /// a goodpush serving `port`: its /api/job answers with its build (launcher.App.build_at asks the same)
+    fn goodpush_at(port: u16) -> bool {
+        let request = format!("GET /api/job HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
+        Self::ask(port, &request).is_some_and(|r| Self::answers_as_goodpush(&r))
+    }
+
+    fn answers_as_goodpush(response: &str) -> bool {
+        let ok = response.lines().next().is_some_and(|status| status.split_whitespace().nth(1) == Some("200"));
+        ok && response.contains("\"build\"")
+    }
+
+    /// the first port a goodpush already serves: the installed app, `goodpush app`
+    fn running() -> Option<u16> {
+        (Self::FIRST_PORT..Self::FIRST_PORT + Self::PORTS).find(|p| Self::goodpush_at(*p))
+    }
 
     fn free_port() -> Result<u16, String> {
         (Self::FIRST_PORT..Self::FIRST_PORT + Self::PORTS)
@@ -79,10 +111,13 @@ impl Server {
     }
 
     fn start(app: &AppHandle) -> Result<Server, String> {
-        let port = Self::free_port()?;
         let dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let log = dir.join("server.log");
+        if let Some(port) = Self::running() {
+            return Ok(Server { child: Mutex::new(None), port, log, stopping: AtomicBool::new(false), own: false });
+        }
+        let port = Self::free_port()?;
         let out = File::create(&log).map_err(|e| format!("{}: {e}", log.display()))?;
         let err = out.try_clone().map_err(|e| e.to_string())?;
         let mut cmd = Self::command(port);
@@ -97,7 +132,7 @@ impl Server {
             .stderr(Stdio::from(err))
             .spawn()
             .map_err(|e| format!("goodpush's server didn't start: {e}"))?;
-        Ok(Server { child: Mutex::new(Some(child)), port, log, stopping: AtomicBool::new(false) })
+        Ok(Server { child: Mutex::new(Some(child)), port, log, stopping: AtomicBool::new(false), own: true })
     }
 
     fn url(&self) -> Url {
@@ -109,8 +144,11 @@ impl Server {
         TcpStream::connect_timeout(&addr, Duration::from_millis(500)).is_ok()
     }
 
-    /// the server ended by itself (the page's Quit, or it failed)
+    /// the server ended by itself (the page's Quit, or it failed; one this app didn't start: it stopped listening)
     fn exited(&self) -> bool {
+        if !self.own {
+            return !self.listening();
+        }
         match self.child.lock().unwrap().as_mut() {
             Some(c) => !matches!(c.try_wait(), Ok(None)),
             None => true,
@@ -149,13 +187,7 @@ impl Server {
             self.port,
             body.len()
         );
-        let addr = SocketAddr::from(([127, 0, 0, 1], self.port));
-        if let Ok(mut s) = TcpStream::connect_timeout(&addr, Duration::from_millis(500)) {
-            let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
-            if s.write_all(request.as_bytes()).is_ok() {
-                let _ = s.read(&mut [0u8; 512]);
-            }
-        }
+        let _ = Self::ask(self.port, &request);
     }
 
     /// until the server listens, then its page in the window; when it ends by itself, this app ends too
@@ -185,7 +217,7 @@ impl Server {
                 Shell::problem(&app, "goodpush's server didn't start in time.", &server.log);
                 return;
             }
-            thread::sleep(Self::POLL);
+            thread::sleep(if server.own || !ready { Self::POLL } else { Self::OTHERS_POLL });
         }
     }
 }
@@ -199,7 +231,7 @@ impl Shell {
         let tabs = app.clone();
         let downloads = app.path().download_dir().unwrap_or_else(|_| PathBuf::from("."));
         WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
-            .title("goodpush")
+            .title("GoodPush Desktop")
             .inner_size(1280.0, 860.0)
             .min_inner_size(380.0, 560.0)
             // the page's own drop zone (an account export's .zip dropped anywhere), not the window's
@@ -264,11 +296,11 @@ impl Shell {
     }
 
     fn tray(app: &AppHandle) -> tauri::Result<()> {
-        let open = MenuItem::with_id(app, "open", "Open goodpush", true, None::<&str>)?;
-        let quit = MenuItem::with_id(app, "quit", "Quit goodpush", true, None::<&str>)?;
+        let open = MenuItem::with_id(app, "open", "Open GoodPush Desktop", true, None::<&str>)?;
+        let quit = MenuItem::with_id(app, "quit", "Quit GoodPush Desktop", true, None::<&str>)?;
         let menu = Menu::with_items(app, &[&open, &quit])?;
         let mut tray = TrayIconBuilder::with_id("goodpush")
-            .tooltip("goodpush")
+            .tooltip("GoodPush Desktop")
             .menu(&menu)
             .show_menu_on_left_click(cfg!(target_os = "macos"))
             .on_menu_event(|app, event| match event.id().as_ref() {
@@ -293,7 +325,7 @@ impl Shell {
     fn problem(app: &AppHandle, what: &str, log: &Path) {
         if let Some(w) = app.get_webview_window(MAIN) {
             let html = format!(
-                "<h1>goodpush didn't start</h1><p>{}</p><p>What it wrote is in<br><code>{}</code></p>",
+                "<h1>GoodPush didn't start</h1><p>{}</p><p>What it wrote is in<br><code>{}</code></p>",
                 Self::escape(what),
                 Self::escape(&log.display().to_string())
             );
@@ -348,4 +380,42 @@ fn main() {
         RunEvent::Reopen { .. } => Shell::show(app),
         _ => {}
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// a one-request server on a free port that answers `response`
+    fn answering(response: &'static str) -> u16 {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        thread::spawn(move || {
+            if let Ok((mut c, _)) = listener.accept() {
+                let _ = c.read(&mut [0u8; 1024]);
+                let _ = c.write_all(response.as_bytes());
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn a_running_goodpush_is_recognised() {
+        let port = answering("HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n{\"running\": false, \"build\": \"abc\"}");
+        assert!(Server::goodpush_at(port));
+    }
+
+    #[test]
+    fn another_program_is_not_goodpush() {
+        let port = answering("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+        assert!(!Server::goodpush_at(port));
+        let port = answering("HTTP/1.1 200 OK\r\n\r\n<html>build</html>");
+        assert!(!Server::goodpush_at(port));
+    }
+
+    #[test]
+    fn a_free_port_is_not_goodpush() {
+        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();   // closed again
+        assert!(!Server::goodpush_at(port));
+    }
 }

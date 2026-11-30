@@ -7,9 +7,10 @@ import sys
 from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_dynamic_libs, collect_submodules
 
 datas, binaries, hidden = [], [], []
-# goodpush itself: every module (many are imported lazily) and its page, templates and scripts
+# goodpush itself: every module (many are imported lazily) and its page, templates and scripts, and its .py files
+# (the physio model reads its own source, and numba's cache needs the kernels' files)
 hidden += collect_submodules("goodpush")
-datas += collect_data_files("goodpush")
+datas += collect_data_files("goodpush", include_py_files=True)
 datas += [("../LICENSE", "."), ("../NOTICE", "."), ("THIRD_PARTY_NOTICES.txt", ".")]      # notices.py writes the second
 # libraries with native parts or plugins PyInstaller can't see from the imports
 BLUETOOTH = {"win32": ("winrt",), "darwin": ("CoreBluetooth", "objc")}.get(sys.platform, ())   # bleak's backends
@@ -20,7 +21,8 @@ binaries += collect_dynamic_libs("usb")
 
 # What the app never uses, left out to keep the download small (~130 MB):
 # * the community Garmin login (garminconnect, garth, curl_cffi): the app uses the Personal API key / browser snippet
-# * pyarrow beyond local parquet files: Flight, cloud file systems, ORC, Substrait, CUDA, Gandiva
+# * pyarrow beyond local parquet files: Flight, cloud file systems, ORC, Substrait, CUDA, Gandiva (but not the
+#   libarrow_substrait library: pyarrow.lib links it since pyarrow 26, and parquet breaks without it)
 # * Pillow (only draws the icon at build time), Qt's translations (the app is in English)
 UNUSED = ["tkinter", "matplotlib", "IPython", "pytest", "PIL",
           "garminconnect", "garth", "curl_cffi",
@@ -29,7 +31,7 @@ UNUSED = ["tkinter", "matplotlib", "IPython", "pytest", "PIL",
           "pyarrow.gandiva",
           "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtPdf", "PySide6.Qt3DCore"]
 # ... and their files, plus pyarrow's C++ headers / sources and packages' metadata of what's left out
-UNUSED_FILES = ("flight", "arrow_s3", "substrait", "gandiva", "arrow_cuda", "translations",
+UNUSED_FILES = ("flight", "arrow_s3", "gandiva", "arrow_cuda", "translations",
                 "pyarrow/include/", "pyarrow/src/", ".pyx", ".pxd", "garminconnect-", "garth-", "curl_cffi-")
 
 a = Analysis(

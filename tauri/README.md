@@ -16,10 +16,18 @@ it reaches the desktop app too, with nothing to port.
 | `build_windows.ps1` | builds the Windows .zip (not code-signed), on a Windows computer or GitHub Actions |
 | `build_linux.sh` | builds the Linux .tar.gz, on a Linux computer or GitHub Actions |
 
-When it starts, the shell runs the server on the first free port from 8765 (another goodpush running, such as a
-development one, keeps its port) and shows its page once it listens. Closing the window leaves goodpush running,
-as closing the browser tab did: the Dock icon or the tray icon opens it again. Quit (the menu, the tray, or the
-page's Quit) stops the server; if the shell goes another way, the server notices and stops too.
+When it starts, the shell runs the server on the first free port from 8765 and shows its page once it listens.
+Closing the window leaves goodpush running, as closing the browser tab did: the Dock icon or the tray icon opens it
+again. Quit (the menu, the tray, or the page's Quit) stops the server; if the shell goes another way, the server
+notices and stops too.
+
+**A goodpush already running** (the installed app, `goodpush app`) on one of those ports is shown instead: the
+shell starts no server of its own, so two servers never sync and write the same athlete folder. Quitting GoodPush
+Desktop then leaves that goodpush running; the page's Quit stops it, and the window closes with it.
+
+**The page's settings** (`Pref`: chart ranges, open tabs) live in the window's own storage, apart from your
+browser's, and per port as in a browser: the same as long as goodpush is on 8765, as it is unless another program
+holds that port.
 
 What a browser did for the page, the shell does: links to other sites and links that open a new tab go to your
 browser, downloads (workout files, plan.ics) go into Downloads, and a dropped account export reaches the page's own
@@ -97,8 +105,9 @@ It writes `build/tauri/goodpush-desktop-VERSION-linux-x86_64.tar.gz`: a `goodpus
 
 The installers' workflow (`.github/workflows/build.yml`) builds the desktop app next to the browser app's
 installers: its `desktop` job runs `build_mac.sh` on Apple Silicon and Intel (no signing identity: the
-`...-unsigned.dmg`), `build_windows.ps1` and `build_linux.sh`, and puts them on the same release. A tag's release
-goes public once all of them are on it.
+`...-unsigned.dmg`), `build_windows.ps1` and `build_linux.sh`, and puts them on the same release, and runs the
+shell's own tests (`cargo test`) once, on Linux. A tag's release goes public once the installers are on it, without
+waiting for the desktop apps: one that fails only means that release ships without it.
 
 The app is called GoodPush Desktop so that it doesn't replace the installed browser app (`goodpush.app`) in
 Applications; both use the same athlete folders.
@@ -106,7 +115,7 @@ Applications; both use the same athlete folders.
 ## When packaging/goodpush.spec changes
 
 - `spec_rewrite.py --check` fails (and `tests/test_tauri_shell.py` with it): a line of `packaging/goodpush.spec`
-  the desktop app edits changed. Change that `Edit` in `spec_rewrite.py` to the new text. Fixes marked
-  `required=False` are skipped once the spec has them; delete them then.
+  the desktop app edits changed. Change that `Edit` in `spec_rewrite.py` to the new text. A fix the installers
+  need too goes in `packaging/goodpush.spec` itself, not in `spec_rewrite.py`.
 - The server doesn't start: the window says so and names its log
   (`~/Library/Logs/io.github.goodpush.desktop/server.log`; on Windows and Linux, the folders above).
