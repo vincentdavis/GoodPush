@@ -14,6 +14,7 @@ keeps up with upstream by merging, with nothing to port.
 | `ui/index.html` | what the window shows while the server starts |
 | `build_mac.sh` | builds, signs, notarizes and staples the macOS disk image, on your Mac |
 | `build_windows.ps1` | builds the Windows .zip (not code-signed), on a Windows computer or GitHub Actions |
+| `build_linux.sh` | builds the Linux .tar.gz, on a Linux computer or GitHub Actions |
 | `sync.sh` | merges your own branch, then upstream `main`, into the desktop app's branch |
 
 When it starts, the shell runs the server on the first free port from 8765 (another goodpush running, such as a
@@ -57,6 +58,13 @@ It writes `build/tauri/goodpush-desktop-VERSION-mac-arm64.dmg`. Without argument
 you allow it (System Settings > Privacy & Security > Open Anyway). The server is built with Python 3.12 in
 `.venv-build`, as the installed app is (`GOODPUSH_BUILD_PYTHON` changes it).
 
+On an Intel Mac, `uv.lock`'s jax and numba have no wheels: name the last ones that do, as the Intel installer does,
+and it installs those instead of `uv.lock`'s (the disk image is then `...-mac-x86_64...`):
+
+```bash
+GOODPUSH_BUILD_PINS="jax==0.4.38 jaxlib==0.4.38 numba==0.62.1 numpy<2.4" tauri/build_mac.sh
+```
+
 ## Build for Windows
 
 On Windows, with uv, Node and Rust (PowerShell 7):
@@ -72,11 +80,25 @@ Edge WebView2, which Windows 10 and 11 have. Windows has no SIGTERM: Quit sends 
 and the server stops by itself when the desktop app ends (`sidecar.py`, `ShellServer.wait_windows`). Its log is in
 `%LOCALAPPDATA%\io.github.goodpush.desktop\logs\server.log`.
 
+## Build for Linux
+
+With uv, Node, Rust and Tauri's system libraries (Debian, Ubuntu 22.04 or later):
+
+```bash
+sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+tauri/build_linux.sh
+```
+
+It writes `build/tauri/goodpush-desktop-VERSION-linux-x86_64.tar.gz`: a `goodpush-desktop` folder with the
+`goodpush-desktop` program and the server next to it (`goodpush-server/goodpush`). Unpack it anywhere and run
+`goodpush-desktop/goodpush-desktop`. It needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`) and, for the tray icon,
+`libayatana-appindicator3-1`. Its log is in `~/.local/share/io.github.goodpush.desktop/logs/server.log`.
+
 ## Test builds on GitHub Actions
 
-`.github/workflows/desktop.yml` runs on each push to the `tauri` branch: it builds both unsigned (the Mac disk image
-and the Windows .zip) onto the `desktop-build` pre-release, replaced by each run. The signed, notarized
-Mac release stays a local build.
+`.github/workflows/desktop.yml` runs on each push to the `tauri` branch: it builds them all unsigned (the Apple
+Silicon and Intel Mac disk images, the Windows .zip, the Linux .tar.gz) onto the `desktop-build` pre-release,
+replaced by each run. The signed, notarized Mac release stays a local build.
 
 The app is called GoodPush Desktop so that it doesn't replace the installed browser app (`goodpush.app`) in
 Applications; both use the same athlete folders.
